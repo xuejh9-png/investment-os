@@ -26,6 +26,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["binaries/investment-os-bridge"]
+    "externalBin": ["binaries/investment-os-bridge"],
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
   }
 }

@@ -62,6 +62,39 @@ def _run_health(db_path: Path, stale_days: int) -> int:
         return 1
 
 
+def _exit_when_parent_dies(parent_pid: int | None = None) -> None:
+    """Exit if the process that spawned us disappears.
+
+    A frozen (PyInstaller one-file) app is not reaped by the OS along with its parent, so
+    a crashed desktop shell would otherwise leave a headless service running forever.
+
+    We cannot rely on ``os.getppid()``: under one-file packaging the direct parent is the
+    PyInstaller bootloader, not the shell, so the ppid never changes when the shell dies.
+    The shell therefore passes its own pid via ``--parent-pid`` and we poll for it.
+    """
+    import threading
+    import time
+
+    watched = parent_pid if (parent_pid and parent_pid > 1) else os.getppid()
+
+    def alive(pid: int) -> bool:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+
+    def watch() -> None:
+        while True:
+            time.sleep(2.0)
+            if not alive(watched):
+                os._exit(0)
+
+    threading.Thread(target=watch, name="parent-watchdog", daemon=True).start()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="investment_os.api", description="Investment OS read-only desktop bridge")
     parser.add_argument("--db", default=str(DEFAULT_DB), help="path to the SQLite ledger")
@@ -70,6 +103,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--token", default=None, help="session token; generated when omitted")
     parser.add_argument("--stale-days", type=int, default=4, help="quote staleness threshold in days")
     parser.add_argument("--health", action="store_true", help="run a self-check and exit")
+    parser.add_argument("--parent-pid", type=int, default=0, help="pid of the desktop shell; exit when it dies")
+    parser.add_argument(
+        "--print-handshake",
+        action="store_true",
+        help="force printing the port/token handshake line (never do this when logging stdout)",
+    )
     args = parser.parse_args(argv)
 
     db_path = Path(args.db).expanduser()
@@ -87,12 +126,23 @@ def main(argv: list[str] | None = None) -> int:
 
     from investment_os.api.desktop import create_app
 
+    generated = args.token is None
     token = args.token or secrets.token_urlsafe(32)
     port = args.port or _free_port(args.host)
     app = create_app(db_path, token, stale_after_days=args.stale_days)
 
-    # The handshake must be the only thing on stdout; uvicorn logs go to stderr.
-    print(HANDSHAKE_PREFIX + json.dumps({"port": port, "token": token, "pid": os.getpid(), "db": str(db_path)}), flush=True)
+    # SECURITY: never print the token when the caller supplied it. The desktop shell
+    # logs our stdout to bridge.log, and a session token must not end up in a log file.
+    # The line is only emitted when we generated the token ourselves (interactive/dev use)
+    # or when explicitly requested.
+    if generated or args.print_handshake:
+        print(
+            HANDSHAKE_PREFIX
+            + json.dumps({"port": port, "token": token, "pid": os.getpid(), "db": str(db_path)}),
+            flush=True,
+        )
+
+    _exit_when_parent_dies(args.parent_pid)
     uvicorn.run(app, host=args.host, port=port, log_level="warning", access_log=False)
     return 0
 

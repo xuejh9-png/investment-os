@@ -1,0 +1,13 @@
+# Build-machine configuration (not shipped, not a runtime dependency).
+#
+# The default crates.io index is routed through the machine's proxy and was measuring
+# ~56 kB/s, which makes a first Tauri build impractical. This pins the sparse index to a
+# mirror for this crate only. Remove the file to fall back to upstream crates.io.
+[source.crates-io]
+replace-with = "ustc"
+
+[source.ustc]
+registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
+
+[net]
+retry = 3

@@ -20,6 +20,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { cn } from "../lib/cn";
+import { api } from "../api/client";
 import { useApp } from "../state/app";
 import { NAV_ROUTES, routeToHash, type Route, type RouteName } from "../router";
 import { Tag } from "./ui";
@@ -196,9 +197,15 @@ export function Sidebar({
               <div className="truncate text-sm font-medium text-text">个人研究空间</div>
               <div className="truncate text-2xs text-text-muted">本地优先 · 只读</div>
             </div>
-            <Tag tone="warn" className="shrink-0">
-              演示
-            </Tag>
+            {api.mode === "design_fixture" ? (
+              <Tag tone="warn" className="shrink-0">
+                演示
+              </Tag>
+            ) : (
+              <Tag tone="ok" className="shrink-0">
+                本机
+              </Tag>
+            )}
           </div>
         ) : (
           <div className="mx-auto grid h-[24px] w-[24px] place-items-center rounded-md bg-accent-bg text-2xs font-bold text-accent">

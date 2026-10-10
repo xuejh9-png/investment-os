@@ -1,0 +1,16 @@
+# Gate 1 产物校验信息
+# 生成时间: 2026-10-10 11:30:32 CST
+# 机器: arm64 / macOS 26.5.1 (build 25F80)
+
+## .dmg
+22f8c4082b11df25294c26c88a62d51f4b6d6a5c7a967af7f2fdb1e0b1f4ad7e  desktop/src-tauri/target/release/bundle/dmg/Investment OS_0.1.0_aarch64.dmg
+
+## .app（逐文件）
+ecb10d893658d490ac733394821e584eed9e680324f8d70031bab73e88e6e458  Investment OS.app/Contents/MacOS/investment-os-bridge
+23c3f5d5fe452dc1bb7aec3d804886e451f9c3be2a3165ed432682508f92abc9  Investment OS.app/Contents/MacOS/investment-os
+adfda740bc7f9e4d5c75c757f7fbd1fb40322b3a15788e9528d45b9ca9238746  Investment OS.app/Contents/Resources/icon.icns
+431c736541a93e65fdfa46e1c1faa89dce23f339208b41553c7056a0c1c6a2a2  Investment OS.app/Contents/Info.plist
+
+## 体积
+ 24M	desktop/src-tauri/target/release/bundle/macos/Investment OS.app
+ 19M	desktop/src-tauri/target/release/bundle/dmg/Investment OS_0.1.0_aarch64.dmg

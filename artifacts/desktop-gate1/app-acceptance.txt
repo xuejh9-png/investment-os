@@ -1,0 +1,24 @@
+=== Gate 1 应用级验收 ===
+app: /Users/c0437/Desktop/Investment OS/desktop/src-tauri/target/release/bundle/macos/Investment OS.app
+
+[1] Finder 式启动
+  ✅ 外壳进程恰好 1 个（实得 1）
+  ✅ 本地服务已随应用启动（实得 2 个进程）
+  ✅ 日志已写入 /Users/c0437/Library/Application Support/com.investmentos.desktop/logs/bridge.log
+
+[2] 口令不得进入日志（D-17）
+  ✅ 日志中无会话口令
+  ✅ 日志中无握手行
+
+[3] 二次启动不得起第二个服务（D-03）
+  ✅ 外壳仍为 1 个（实得 1），未起第二份服务
+
+[4] 外壳崩溃不得留下孤儿服务（D-05）
+  ✅ 崩溃后无残留服务（实得 0 个）
+
+[5] 反复启停 3 轮，均不得残留（D-02）
+  ✅ 第 1 轮：启动成功且退出干净
+  ✅ 第 2 轮：启动成功且退出干净
+  ✅ 第 3 轮：启动成功且退出干净
+
+=== 结果：PASS 10 / FAIL 0 ===

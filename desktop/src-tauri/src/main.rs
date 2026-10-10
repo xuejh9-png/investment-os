@@ -18,6 +18,9 @@ use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
+/// Must match `investment_os/api/__main__.py`; used only to redact the token from logs.
+const HANDSHAKE_PREFIX: &str = "INVESTMENT_OS_BRIDGE ";
+
 /// Owns the sidecar process so it can be killed on exit.
 struct BridgeProcess(Mutex<Option<CommandChild>>);
 
@@ -85,6 +88,10 @@ fn main() {
                     port.to_string(),
                     "--token".to_string(),
                     token.clone(),
+                    // The sidecar exits when this pid disappears, so a crashed shell can
+                    // never leave a headless service (and its port) behind.
+                    "--parent-pid".to_string(),
+                    std::process::id().to_string(),
                 ];
                 match handle
                     .shell()
@@ -100,7 +107,16 @@ fn main() {
                             while let Some(event) = rx.recv().await {
                                 match event {
                                     CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes) => {
-                                        append_log(&log_target, String::from_utf8_lossy(&bytes).trim_end());
+                                        let text = String::from_utf8_lossy(&bytes);
+                                        for line in text.lines() {
+                                            // The bridge handshake carries the session token; it must
+                                            // never reach a log file on disk.
+                                            if line.starts_with(HANDSHAKE_PREFIX) {
+                                                append_log(&log_target, "[shell] bridge handshake received");
+                                            } else {
+                                                append_log(&log_target, line);
+                                            }
+                                        }
                                     }
                                     CommandEvent::Terminated(payload) => {
                                         append_log(&log_target, &format!("[shell] bridge exited: {payload:?}"));

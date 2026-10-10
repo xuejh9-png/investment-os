@@ -51,7 +51,7 @@ function freePort() {
 
 function startBridge() {
   return new Promise((resolveReady, reject) => {
-    const child = spawn(BIN, ["--db", DB, "--port", "0", "--token", TOKEN], {
+    const child = spawn(BIN, ["--db", DB, "--port", "0", "--token", TOKEN, "--print-handshake"], {
       stdio: ["ignore", "pipe", "pipe"],
     });
     const rl = createInterface({ input: child.stdout });
@@ -134,6 +134,66 @@ async function main() {
   if (liveDark.consoleErrors.length) problems.push(...liveDark.consoleErrors.map((e) => `dark: ${e}`));
   await liveDark.context.close();
 
+  // ------------------------------------------------- notification read behaviour
+  // Regression guard for "标记已读之后红点没消失": the badge, the bell dot and the
+  // drawer heading must all read the same count, including session-local reads.
+  const notif = await open("theme=light", "#/today", { port, token: TOKEN, db: DB });
+  await notif.page.waitForSelector("text=本地账本已连接", { timeout: 30000 });
+  await notif.page.waitForTimeout(300);
+  const bellBefore = await notif.page.getAttribute('button[aria-label^="通知，"]', "aria-label");
+  await notif.page.click('button[aria-label^="通知，"]');
+  await notif.page.waitForSelector('aside[aria-labelledby="notifications-title"]');
+  const drawerBefore = await notif.page.textContent('aside[aria-labelledby="notifications-title"]');
+  await notif.page.click('aside[aria-labelledby="notifications-title"] button:has-text("标记已读")');
+  await notif.page.waitForTimeout(300);
+  const bellAfter = await notif.page.getAttribute('button[aria-label^="通知，"]', "aria-label");
+  const drawerAfter = await notif.page.textContent('aside[aria-labelledby="notifications-title"]');
+  await notif.page.screenshot({ path: join(outDir, "06_notification_read.png") });
+
+  report.notifications = { bellBefore, bellAfter, drawerChanged: drawerBefore !== drawerAfter };
+  if (!/通知，1 条未读/.test(bellBefore ?? "")) problems.push(`初始未读数应为 1，实为「${bellBefore}」`);
+  if (!/通知，0 条未读/.test(bellAfter ?? "")) problems.push(`标记已读后未读数应为 0，实为「${bellAfter}」`);
+  if (!/0 条未处理/.test(drawerAfter ?? "")) problems.push("抽屉标题的未读计数没有跟着更新");
+  if (notif.consoleErrors.length) problems.push(...notif.consoleErrors.map((e) => `notifications: ${e}`));
+  await notif.context.close();
+
+  // --------------------------------------------------- direct API cross-check
+  // Read the bridge directly so the UI can be held to the same numbers it was given.
+  const apiCheck = await fetch(`http://127.0.0.1:${port}/api/snapshot`, {
+    headers: { "x-investment-os-token": TOKEN },
+  }).then((r) => r.json());
+  report.api = {
+    accounts: apiCheck.accounts.length,
+    holdings: apiCheck.holdings.map((h) => ({ symbol: h.symbol, mark_price: h.mark_price, stale: h.stale })),
+    trading_day: apiCheck.health.trading_day,
+    account_coverage: apiCheck.health.account_coverage,
+    // The plain-language job summary a non-engineer should be able to read.
+    jobs: apiCheck.health.jobs.map((j) => ({ label: j.label, state: j.state, detail: j.detail })),
+  };
+
+  // -------------------------------------------- no raw technical text on user pages
+  // Three distinct failures are guarded here:
+  //   1. provider errors (hostnames, URLs) must never reach an investment page;
+  //   2. a live build must never label real ledger data as a "design demo";
+  //   3. the UI must not contradict the API (e.g. claim account coverage that isn't there).
+  const leaked = [];
+  for (const [hash, label] of [["#/today", "today"], ["#/review", "review"], ["#/holdings", "holdings"]]) {
+    const pageCtx = await open("theme=light", hash, { port, token: TOKEN, db: DB });
+    await pageCtx.page.waitForSelector("text=本地账本已连接", { timeout: 30000 });
+    await pageCtx.page.waitForTimeout(300);
+    const body = (await pageCtx.page.textContent("body")) ?? "";
+    for (const token of ["HTTPSConnectionPool", "push2his", "fields1=", "ProxyError", "设计演示", "设计说明"]) {
+      if (body.includes(token)) leaked.push(`${label}:${token}`);
+    }
+    if (label === "today" && apiCheck.health.account_coverage.connected === 0 && /1\/1/.test(body)) {
+      leaked.push("today:账户覆盖率写成 1/1（实际没有券商连接）");
+    }
+    if (pageCtx.consoleErrors.length) problems.push(...pageCtx.consoleErrors.map((e) => `${label}: ${e}`));
+    await pageCtx.context.close();
+  }
+  report.livePageLeaks = leaked;
+  if (leaked.length) problems.push(`实时模式页面出现不该有的内容：${leaked.join(", ")}`);
+
   // ------------------------------------------------------- backend unavailable
   const deadPort = await freePort();
   const down = await open("theme=light", "#/today", { port: deadPort, token: TOKEN, db: DB });
@@ -148,18 +208,7 @@ async function main() {
   if (downUnexpected.length) problems.push(...downUnexpected.map((e) => `down: ${e}`));
   await down.context.close();
 
-  // --------------------------------------------------- direct API cross-check
-  const apiCheck = await fetch(`http://127.0.0.1:${port}/api/snapshot`, {
-    headers: { "x-investment-os-token": TOKEN },
-  }).then((r) => r.json());
-  const q600519 = apiCheck.holdings.concat(apiCheck.watchlist).find?.((h) => h.symbol === "600519");
-  report.api = {
-    accounts: apiCheck.accounts.length,
-    holdings: apiCheck.holdings.map((h) => ({ symbol: h.symbol, mark_price: h.mark_price, stale: h.stale })),
-    trading_day: apiCheck.health.trading_day,
-    account_coverage: apiCheck.health.account_coverage,
-    watchlist_600519_mark: q600519?.mark_price ?? null,
-  };
+  // ---------------------------------------------------- rendered-value assertions
   report.render = {
     holdingsTableContainsYunnanBaiyao: /云南白药/.test(pageText ?? ""),
     holdingsTableContainsKweichowPrice: /1,?550/.test(pageText ?? ""),

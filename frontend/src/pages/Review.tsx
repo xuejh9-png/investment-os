@@ -10,6 +10,7 @@ import { useState } from "react";
 import { History, LineChart, Scale } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
+import { api } from "../api/client";
 import { formatDateTime, EM_DASH } from "../lib/format";
 import { Card, EmptyState, SectionHeader, StatusBar, Tag, LinkButton } from "../components/ui";
 import { PageFrame } from "../components/PageFrame";
@@ -29,6 +30,9 @@ export function Review({ navigate }: { navigate: (route: Route) => void }) {
   const [selectedId, setSelectedId] = useState<string>(data.decisions[0]?.id ?? "");
   const selected = data.decisions.find((d) => d.id === selectedId) ?? data.decisions[0];
 
+  const isDemoMode = api.mode === "design_fixture";
+
+
   return (
     <PageFrame
       eyebrow="投资日志"
@@ -37,7 +41,9 @@ export function Review({ navigate }: { navigate: (route: Route) => void }) {
     >
       <div className="mb-4">
         <StatusBar tone="warn" title="缺少可信历史净值：不生成完整收益曲线或最大回撤数字" right="仍允许定性复盘">
-          进出金不明确时不得显示虚假的年化收益。所有「结果」只作为设计演示记录，不是真实投资结果。
+          {isDemoMode
+            ? "进出金不明确时不得显示虚假的年化收益。所有「结果」只作为设计演示记录，不是真实投资结果。"
+            : "进出金不明确时不显示虚假的年化收益。每条「结果」都保留当时的证据与失效条件，不做盈利归因。"}
         </StatusBar>
       </div>
 
@@ -67,7 +73,9 @@ export function Review({ navigate }: { navigate: (route: Route) => void }) {
         <Card className="p-0">
           <div className="border-b border-line px-3.5 py-2.5">
             <h2 className="text-base font-semibold text-text">决策记录</h2>
-            <p className="text-2xs text-text-muted">{data.decisions.length} 条 · 设计演示</p>
+            <p className="text-2xs text-text-muted">
+              {data.decisions.length} 条{isDemoMode ? " · 设计演示" : ""}
+            </p>
           </div>
           <ul className="divide-y divide-line">
             {data.decisions.map((d) => (

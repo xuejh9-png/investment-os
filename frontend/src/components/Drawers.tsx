@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { ArrowUpRight, BookOpen, ExternalLink, ShieldAlert, X } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
+import { api } from "../api/client";
 import { formatDateTime } from "../lib/format";
 import { Tag, DataSourceBadge, ProvenanceChip, ReliabilityChip, LinkButton } from "./ui";
 import type { Route } from "../router";
@@ -73,7 +74,8 @@ function DrawerShell({
 /* ------------------------------------------------------------------ notifications */
 
 export function NotificationDrawer({ navigate }: { navigate: (route: Route) => void }) {
-  const { notificationsOpen, setNotificationsOpen, data, readNotificationIds, markNotificationRead } = useApp();
+  const { notificationsOpen, setNotificationsOpen, data, unreadNotificationCount, markNotificationRead, isNotificationRead } = useApp();
+  const isDemoMode = api.mode === "design_fixture";
 
   const levels: { level: 1 | 2 | 3; title: string; hint: string }[] = [
     { level: 1, title: "需要处理", hint: "关键假设失效或重大披露" },
@@ -81,7 +83,7 @@ export function NotificationDrawer({ navigate }: { navigate: (route: Route) => v
     { level: 3, title: "仅留档", hint: "不打扰，可回溯" },
   ];
 
-  const total = data.notifications.filter((n) => n.review_state === "unread").length;
+  const total = unreadNotificationCount;
 
   return (
     <DrawerShell
@@ -106,7 +108,7 @@ export function NotificationDrawer({ navigate }: { navigate: (route: Route) => v
             </div>
             <div className="flex flex-col gap-1.5">
               {items.map((n) => {
-                const isRead = readNotificationIds.includes(n.id) || n.review_state === "reviewed";
+                const isRead = isNotificationRead(n.id) || n.review_state === "reviewed";
                 return (
                   <div
                     key={n.id}
@@ -177,7 +179,9 @@ export function NotificationDrawer({ navigate }: { navigate: (route: Route) => v
       })}
 
       <p className="mt-2 rounded-card border border-line bg-surface-2 p-2.5 text-2xs leading-[16px] text-text-muted">
-        设计说明：点击通知会打开含证据来源与上下文的详情抽屉，而不是直接跳到一个结论页面。同一公告重复抓取不会产生第二条通知；公告更正、补充、撤回会关联原事件并作为独立版本提醒。
+        {isDemoMode
+          ? "设计说明：点击通知会打开含证据来源与上下文的详情抽屉，而不是直接跳到一个结论页面。同一公告重复抓取不会产生第二条通知。"
+          : "点击通知会打开含来源与上下文的详情，而不是直接跳到一个结论。同一条公告重复抓取不会重复提醒。"}
       </p>
     </DrawerShell>
   );

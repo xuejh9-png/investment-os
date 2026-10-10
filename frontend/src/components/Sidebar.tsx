@@ -43,10 +43,10 @@ export function Sidebar({
   navigate: (route: Route) => void;
   onOpenSearch: () => void;
 }) {
-  const { sidebarCollapsed, toggleSidebar, data, notificationsOpen, setNotificationsOpen } = useApp();
+  const { sidebarCollapsed, toggleSidebar, notificationsOpen, setNotificationsOpen, unreadNotificationCount } = useApp();
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const unreadCount = data.notifications.filter((n) => n.review_state === "unread").length;
+  const unreadCount = unreadNotificationCount;
 
   const handleNav = (name: RouteName) => (event: React.MouseEvent) => {
     event.preventDefault();

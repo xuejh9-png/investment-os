@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { ListFilter, Radar } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
+import { api } from "../api/client";
 import { formatDateTime, formatMoney, EM_DASH, UNKNOWN } from "../lib/format";
 import { Card, EmptyState, SectionHeader, StatusBar, Tag, LinkButton, ProvenanceChip } from "../components/ui";
 import { EventCard } from "../components/EventCard";
@@ -53,6 +54,9 @@ export function Today({ navigate }: { navigate: (route: Route) => void }) {
   }, [data.events, eventStates, filter]);
 
   const openResearch = (symbol: string) => navigate({ name: "research", symbol });
+
+  const isDemoMode = api.mode === "design_fixture";
+
 
   return (
     <PageFrame
@@ -220,16 +224,12 @@ export function Today({ navigate }: { navigate: (route: Route) => void }) {
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-text-secondary">{job.detail}</p>
-                    <p className="mt-0.5 text-2xs text-text-muted">
-                      标的数口径：请求 {job.counters.requested} · 已验证 {job.counters.validated} · 有变化{" "}
-                      {job.counters.changed} · 未变化 {job.counters.unchanged} · 失败 {job.counters.failed} · 过期{" "}
-                      {job.counters.outdated} · 已排除演示 {job.counters.demo_excluded}
-                    </p>
                     {showDiagnostics && job.diagnostics ? (
                       <pre className="mt-1.5 overflow-x-auto rounded-control border border-line bg-surface-2 p-2 font-mono text-2xs text-text-secondary">
 {`provider: ${job.diagnostics.provider}
 http_status: ${job.diagnostics.http_status ?? "—"}
 retry_count: ${job.diagnostics.retry_count}
+per_symbol_counters: 未记录（旧数据没有这个口径，不展示以免误导）
 raw: ${job.diagnostics.raw}`}
                       </pre>
                     ) : null}
@@ -254,11 +254,22 @@ raw: ${job.diagnostics.raw}`}
             <p className="mt-0.5 text-2xs text-text-muted">
               {brief.portfolio_summary.verified_market_value === null
                 ? "来源未确认，因此不展示总资产收益率"
-                : "仅统计已核实账户；演示数据"}
+                : isDemoMode
+                  ? "仅统计已核实账户；演示数据"
+                  : "仅统计已核实的持仓市值，不含未覆盖账户与现金"}
             </p>
 
             <dl className="mt-3 space-y-1.5 border-t border-line pt-2.5 text-base">
-              <Row label="账户覆盖率" value={brief.portfolio_summary.account_coverage_ratio === null ? UNKNOWN : "1/1（部分资产）"} />
+              <Row
+                label="账户覆盖率"
+                value={
+                  brief.portfolio_summary.account_coverage_ratio === null
+                    ? UNKNOWN
+                    : `${data.health.account_coverage.connected}/${data.health.account_coverage.known}${
+                        data.health.account_coverage.connected === 0 ? "（尚无券商连接）" : ""
+                      }`
+                }
+              />
               <Row
                 label="实时行情覆盖"
                 value={
@@ -322,12 +333,14 @@ raw: ${job.diagnostics.raw}`}
             <ProvenanceChip
               className="mt-2.5"
               provenance={{
-                kind: "design_fixture",
-                label: "设计演示 fixture（与真实数据库完全隔离）",
+                kind: isDemoMode ? "design_fixture" : "computed_rule",
+                label: isDemoMode
+                  ? "设计演示 fixture（与真实数据库完全隔离）"
+                  : "本机 SQLite 账本（只读）；演示报价已在读取时排除",
                 source_ref: null,
                 as_of: data.health.checked_at,
                 checked_at: data.health.checked_at,
-                is_demo: true,
+                is_demo: isDemoMode,
               }}
             />
             <button

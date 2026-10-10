@@ -11,6 +11,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -72,6 +73,15 @@ export interface AppContextValue {
   setEventState: (eventId: string, state: EventReviewState) => void;
   readNotificationIds: string[];
   markNotificationRead: (id: string) => void;
+  /** True when this notification has been read in the current session. */
+  isNotificationRead: (id: string) => boolean;
+  /**
+   * Single source of truth for the sidebar badge, the bell dot and the drawer heading.
+   * Reading a notification on the server is not possible (the ledger is read-only), so
+   * the session-local overrides must be part of the count — otherwise the red dot never
+   * clears.
+   */
+  unreadNotificationCount: number;
 
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
@@ -226,6 +236,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setReadNotificationIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   }, []);
 
+  const isNotificationRead = useCallback(
+    (id: string) => readNotificationIds.includes(id),
+    [readNotificationIds],
+  );
+
+  const unreadNotificationCount = useMemo(
+    () =>
+      (data?.notifications ?? []).filter(
+        (n) => n.review_state === "unread" && !readNotificationIds.includes(n.id),
+      ).length,
+    [data, readNotificationIds],
+  );
+
   const openDetail = useCallback((symbol: string | null) => setDetailSymbol(symbol), []);
 
   const value: AppContextValue = {
@@ -247,6 +270,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setEventState,
     readNotificationIds,
     markNotificationRead,
+    isNotificationRead,
+    unreadNotificationCount,
     paletteOpen,
     setPaletteOpen,
     notificationsOpen,

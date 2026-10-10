@@ -27,7 +27,7 @@ export function Topbar({
   route: Route;
   onOpenSearch: () => void;
 }) {
-  const { resolvedTheme, toggleTheme, toggleSidebar, setNotificationsOpen, data, setScenario, scenario, backendMode } = useApp();
+  const { resolvedTheme, toggleTheme, toggleSidebar, setNotificationsOpen, data, setScenario, scenario, backendMode, unreadNotificationCount } = useApp();
   const isDemo = backendMode === "design_fixture";
   const isLive = backendMode === "live_backend";
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -49,7 +49,7 @@ export function Topbar({
     };
   }, [reviewOpen]);
 
-  const unread = data.notifications.filter((n) => n.review_state === "unread").length;
+  const unread = unreadNotificationCount;
 
   return (
     <header className="flex h-topbar shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-5">

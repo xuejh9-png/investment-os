@@ -8,6 +8,7 @@ import { useState } from "react";
 import { AlertCircle, Clock, Database, Download, KeyRound, Server, Upload } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
+import { api } from "../api/client";
 import { formatDateTime, EM_DASH, UNKNOWN } from "../lib/format";
 import { Card, SectionHeader, StatusBar, Tag, ProvenanceChip } from "../components/ui";
 import { PageFrame } from "../components/PageFrame";
@@ -38,6 +39,10 @@ export function Settings() {
   const { data, scenario } = useApp();
   const [section, setSection] = useState<SectionKey>("connections");
 
+  /** Settings is the one page allowed to show raw fields — but it must not call
+   *  real data a "design demo", nor offer buttons that cannot work yet. */
+  const isDemoMode = api.mode === "design_fixture";
+
   return (
     <PageFrame
       eyebrow="系统"
@@ -45,9 +50,15 @@ export function Settings() {
       description="账户连接、数据源、调度状态、AI 预算、备份恢复与技术诊断。只有这一页会显示原始技术字段。"
     >
       <div className="mb-4">
-        <StatusBar tone="warn" title="当前为设计演示模式" right={`场景：${scenario}`}>
-          本页所有连接状态、费用与日志均为演示数据，未连接任何真实券商或数据库。正式产品在未授权时不得宣称「同步成功」。
-        </StatusBar>
+        {isDemoMode ? (
+          <StatusBar tone="warn" title="当前为设计演示模式" right={`场景：${scenario}`}>
+            本页所有连接状态、费用与日志均为演示数据，未连接任何真实券商或数据库。
+          </StatusBar>
+        ) : (
+          <StatusBar tone="ok" title="当前为本机账本模式" right="只读">
+            数据来自本机的 SQLite 账本。本页只显示状态，所有操作都是只读的，不会修改你的账本。
+          </StatusBar>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
@@ -152,11 +163,13 @@ export function Settings() {
                 <ProvenanceChip
                   provenance={{
                     kind: "public_market_data",
-                    label: "设计演示：正式环境将写入 is_demo / validation_status / source_ref",
+                    label: isDemoMode
+                      ? "设计演示：正式环境将写入 is_demo / validation_status / source_ref"
+                      : "本机账本：每条报价都带来源、日期与状态；演示报价已在读取时排除",
                     source_ref: null,
                     as_of: data.health.trading_day,
                     checked_at: data.health.checked_at,
-                    is_demo: true,
+                    is_demo: isDemoMode,
                   }}
                 />
               </div>
@@ -179,20 +192,17 @@ export function Settings() {
                         最近成功 {formatDateTime(job.last_success_at)} · 下次 {formatDateTime(job.next_run_at)}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-text-muted">
-                      <span>请求 {job.counters.requested}</span>
-                      <span>已验证 {job.counters.validated}</span>
-                      <span>有变化 {job.counters.changed}</span>
-                      <span>未变化 {job.counters.unchanged}</span>
-                      <span>失败 {job.counters.failed}</span>
-                      <span>过期 {job.counters.outdated}</span>
-                      <span>已排除演示 {job.counters.demo_excluded}</span>
-                    </div>
+                    <p className="mt-1.5 text-sm text-text-secondary">{job.detail}</p>
+                    <p className="mt-1 text-2xs text-text-muted">
+                      逐标的的「有几个变了价」目前没有记录：旧版只记了「处理了几个标的」这一个数，为避免误导，这里不显示它。
+                    </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <Tag tone="neutral">启用</Tag>
                       <Tag tone="neutral">暂停</Tag>
                       <Tag tone="neutral">手动补跑</Tag>
-                      <span className="text-2xs text-text-muted">（设计演示：按钮不代表已接通调度器）</span>
+                      <span className="text-2xs text-text-muted">
+                        {isDemoMode ? "（设计演示：按钮不代表已接通调度器）" : "（调度器尚未接入：不会自动运行）"}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -235,7 +245,7 @@ export function Settings() {
                 <SectionHeader title="导入" hint="只访问用户已授权目录；对编码、重复行、字段类型与体积做校验" />
                 <div className="flex flex-wrap gap-2">
                   <span className="rounded-control border border-dashed border-line px-3 py-2 text-sm text-text-muted">
-                    拖拽 CSV / XLSX 到此处（设计演示）
+                    {isDemoMode ? "拖拽 CSV / XLSX 到此处（设计演示）" : "导入功能尚未接入（当前为只读模式）"}
                   </span>
                   <span className="rounded-control border border-line px-3 py-2 text-sm text-text-muted">
                     交易流水 · external_id 幂等去重
@@ -298,7 +308,9 @@ counters:            requested=${job.counters.requested} validated=${job.counter
                 <div className="flex items-start gap-2 rounded-control border border-warn-soft bg-warn-bg p-2.5 text-2xs leading-[16px] text-warn">
                   <AlertCircle size={13} className="mt-[2px] shrink-0" />
                   <span>
-                    设计演示：正式环境下这里会显示真实的上游 HTTP 错误、重试次数与 Provider 信息。失败时首页必须写「检查未完成」，而不是「暂无事件」。
+                    {isDemoMode
+                      ? "设计演示：正式环境下这里会显示真实的上游 HTTP 错误、重试次数与 Provider 信息。"
+                      : "这里是本地服务抓取行情时的原始错误，仅在诊断页出现；首页只会用一句话说明「有几个标的没取到」。"}
                   </span>
                 </div>
               </div>

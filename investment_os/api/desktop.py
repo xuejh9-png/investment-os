@@ -13,6 +13,7 @@ builds that object from the *real* SQLite ledger. Nothing here invents numbers:
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
@@ -307,16 +308,83 @@ def _research(repo: Repository) -> dict[str, Any]:
     return out
 
 
+_JOB_LABELS = {"refresh_quotes": "行情刷新"}
+
+# Provider failures are translated into plain language for the investment pages. Host
+# names, URLs and stack traces belong in the technical-diagnostics view only
+# (design-brief-desktop/04: "英文技术字段不能直接裸露在投资使用页").
+_FAILURE_MARKERS: tuple[tuple[str, str], ...] = (
+    ("ProxyError", "本地网络代理不可用"),
+    ("Max retries exceeded", "多次重试后仍连不上数据源"),
+    ("Timeout", "数据源响应超时"),
+    ("HTTPSConnectionPool", "数据源连接失败"),
+)
+
+_FALLBACK_MARKER = "离线演示回退"
+
+
+def _plain_failure_reason(raw: str) -> str:
+    for marker, text in _FAILURE_MARKERS:
+        if marker in raw:
+            return text
+    return "数据源返回异常"
+
+
+def _failed_symbol_count(raw: str) -> int:
+    head = raw.split(_FALLBACK_MARKER)[0]
+    return sum(1 for part in head.split("; ") if re.match(r"^[A-Za-z0-9._-]+: ", part.strip()))
+
+
+def _fallback_symbol_count(raw: str) -> int:
+    if _FALLBACK_MARKER not in raw:
+        return 0
+    tail = raw.split(_FALLBACK_MARKER, 1)[1]
+    return len([part for part in tail.replace(":", "").split(",") if part.strip()])
+
+
 def _jobs(repo: Repository) -> list[dict[str, Any]]:
+    """One entry per job kind, showing its most recent run, worded for a non-engineer.
+
+    The raw provider message is preserved only in ``diagnostics.raw``; the investment
+    pages must never show a hostname, a URL query string or a stack trace.
+    """
+    runs = repo.list_job_runs(limit=200)  # newest first
+    order: list[str] = []
+    latest: dict[str, dict[str, Any]] = {}
+    last_success: dict[str, str] = {}
+    for row in runs:
+        name = row["job_name"]
+        if name not in latest:
+            latest[name] = row
+            order.append(name)
+        if name not in last_success and row["status"] == "success" and row.get("finished_at"):
+            last_success[name] = row["finished_at"]
+
     out: list[dict[str, Any]] = []
-    for row in repo.list_job_runs(limit=20):
+    for name in order:
+        row = latest[name]
         raw = (row.get("message") or "").strip()
+        status = row["status"]
+        failed = _failed_symbol_count(raw)
+        fell_back = _fallback_symbol_count(raw)
+
+        if status == "success":
+            detail = "全部标的已取到最新行情。"
+        elif status == "failed":
+            detail = f"本轮没有取到任何行情（{_plain_failure_reason(raw)}）。仍保留上一次的可靠报价。"
+        elif failed:
+            detail = f"{failed} 个标的这次没取到行情（{_plain_failure_reason(raw)}）。仍保留上一次的可靠报价。"
+        else:
+            detail = f"本轮部分完成（{_plain_failure_reason(raw)}）。仍保留上一次的可靠报价。"
+        if fell_back:
+            detail += f" 另有 {fell_back} 个标的曾被演示数据兜底，已排除，不计入任何估值。"
+
         out.append(
             {
-                "job_name": row["job_name"],
-                "label": "行情刷新",
-                "state": row["status"],
-                "last_success_at": row.get("finished_at") if row["status"] == "success" else None,
+                "job_name": name,
+                "label": _JOB_LABELS.get(name, name),
+                "state": status,
+                "last_success_at": last_success.get(name),
                 "next_run_at": None,
                 # R-5: the legacy job_runs.rows_written counter means "instruments
                 # processed", not "prices changed". We do not republish it as a
@@ -325,12 +393,12 @@ def _jobs(repo: Repository) -> list[dict[str, Any]]:
                     "requested": 0, "validated": 0, "changed": 0,
                     "unchanged": 0, "failed": 0, "outdated": 0, "demo_excluded": 0,
                 },
-                "detail": (raw[:160] + "…") if len(raw) > 160 else (raw or None),
+                "detail": detail,
                 "diagnostics": {
                     "provider": row.get("provider") or "",
                     "http_status": None,
                     "retry_count": 0,
-                    "raw": raw[:400],
+                    "raw": raw[:600],
                 },
             }
         )

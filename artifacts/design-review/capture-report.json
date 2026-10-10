@@ -1,0 +1,199 @@
+{
+  "generatedAt": "2026-10-09T11:06:10.736Z",
+  "artifact": "frontend/dist/index.html (single-file, file://)",
+  "screenshots": 18,
+  "checks": 19,
+  "withProblems": 0,
+  "details": [
+    {
+      "name": "01_today_light_1440",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=event_found#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "02_today_dark_1440",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=dark&scenario=event_found#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "03_portfolio_light_1440",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=healthy#/holdings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "04_research_light_1440",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=event_found#/research/000538",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "05_opportunities_dark_1440",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=dark&scenario=healthy#/opportunities",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "06_review_dark_1440",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=dark&scenario=healthy#/review",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "07_sidebar_collapsed",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=event_found#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "08_search_palette",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=event_found#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "09_data_failed",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=source_outage#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "10_data_stale",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=source_outage#/holdings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "11_missing_account",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=screenshot_only#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "12_notification_drawer",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=event_found#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "13_today_1280_light",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=event_found#/today",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "14_today_1728_light",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=event_found#/today",
+      "viewport": {
+        "width": 1728,
+        "height": 1080
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "15_research_etf_dark",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=dark&scenario=event_found#/research/159567",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "16_settings_diagnostics",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=source_outage#/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "17_duplicate_event_light",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=duplicate_event#/today",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "18_security_drawer",
+      "url": "file:///Users/c0437/Desktop/Investment OS/frontend/dist/index.html?theme=light&scenario=healthy#/holdings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    },
+    {
+      "name": "evidence-link-opens",
+      "url": "file:///Users/c0437/Desktop/Investment%20OS/frontend/dist/evidence/demo-000538-q3.html",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "horizontalOverflow": false,
+      "problems": []
+    }
+  ]
+}

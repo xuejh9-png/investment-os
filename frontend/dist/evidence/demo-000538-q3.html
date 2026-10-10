@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>录制素材回放 · 设计演示（非真实公告）</title>
+    <!--
+      离线回放用的「录制素材」页面（需求包 05 验收标准 RESEARCH-10：
+      "离线回放可使用可信录制文件，不得生成无效伪网址"）。
+
+      它存在的唯一目的：让原型里的「查看证据来源」点开之后确实能看到东西，
+      而不是跳到一个打不开的假网址。它明确标注自己不是真实公告，
+      正式环境会打开真实被记录的来源 URL。
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --surface-2: #f8f9fb;
+        --text: #212631;
+        --sub: #515967;
+        --muted: #7a8290;
+        --line: #e9ebef;
+        --warn: #b95c39;
+        --warn-bg: #fff4ee;
+        --warn-soft: #f0d3c2;
+        --ok: #2b856a;
+        --accent: #4355a7;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #11141a;
+          --surface: #191d25;
+          --surface-2: #1c212b;
+          --text: #e9ebef;
+          --sub: #b4bbc6;
+          --muted: #858d9f;
+          --line: #2b303c;
+          --warn: #f0a183;
+          --warn-bg: #352720;
+          --warn-soft: #55392e;
+          --ok: #77cbaa;
+          --accent: #abb9f4;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font: 13px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 780px; margin: 0 auto; padding: 36px 24px 72px; }
+      .topbar {
+        display: flex; align-items: center; gap: 10px;
+        padding-bottom: 18px; margin-bottom: 20px; border-bottom: 1px solid var(--line);
+      }
+      .logo {
+        display: grid; place-items: center; width: 24px; height: 24px;
+        border-radius: 7px; background: #303e83; color: #fff; font-weight: 700; font-size: 12px;
+      }
+      .topbar strong { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+      .spacer { flex: 1; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 1px 7px; border: 1px solid var(--warn-soft); border-radius: 5px;
+        background: var(--warn-bg); color: var(--warn);
+        font-size: 11px; font-weight: 650;
+      }
+      h1 { margin: 0 0 6px; font-size: 20px; font-weight: 650; letter-spacing: -0.015em; }
+      .lede { margin: 0 0 22px; color: var(--sub); max-width: 640px; }
+      .notice {
+        border: 1px solid var(--warn-soft); background: var(--warn-bg); color: var(--warn);
+        border-radius: 10px; padding: 12px 14px; margin-bottom: 24px; font-size: 13px;
+      }
+      .notice b { display: block; margin-bottom: 3px; }
+      dl.meta {
+        display: grid; grid-template-columns: 108px 1fr; gap: 7px 14px;
+        margin: 0 0 24px; padding: 14px 16px;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+      }
+      dl.meta dt { color: var(--muted); font-size: 12px; }
+      dl.meta dd { margin: 0; font-variant-numeric: tabular-nums; }
+      h2 { font-size: 13px; font-weight: 650; margin: 0 0 10px; }
+      .record {
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+        padding: 18px 20px; margin-bottom: 24px;
+      }
+      .record p { margin: 0 0 12px; color: var(--sub); }
+      .record p:last-child { margin-bottom: 0; }
+      .record .quote {
+        border-left: 3px solid var(--line); padding-left: 12px;
+        color: var(--text); font-size: 13px;
+      }
+      .num { font-variant-numeric: tabular-nums; color: var(--text); }
+      footer {
+        border-top: 1px solid var(--line); padding-top: 16px;
+        color: var(--muted); font-size: 12px;
+      }
+      footer ul { margin: 8px 0 0; padding-left: 18px; }
+      footer li { margin-bottom: 4px; }
+      a.back { color: var(--accent); font-weight: 600; text-decoration: none; }
+      a.back:hover { opacity: 0.75; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="topbar">
+        <div class="logo">I</div>
+        <strong>Investment OS · 证据来源回放</strong>
+        <span class="spacer"></span>
+        <span class="badge">设计演示 · 非真实公告</span>
+      </div>
+
+      <h1>录制素材：某持仓标的季度经营情况（回放）</h1>
+      <p class="lede">
+        这是原型用来演示「事件证据可否溯源」的离线录制素材页。你点开的不是真实公告原文。
+      </p>
+
+      <div class="notice">
+        <b>这为什么不是真实公告？</b>
+        当前是设计评审阶段，原型未接入任何真实公告源。为了让「查看证据来源」这个交互可以真的走通，
+        我们把这条演示事件的素材做成了本地录制文件。正式环境里，这里会打开该事件当时实际抓取到的
+        原始链接，并同时显示抓取时间与内容指纹。
+      </div>
+
+      <h2>素材元数据</h2>
+      <dl class="meta">
+        <dt>来源名称</dt><dd>设计演示回放（非真实来源）</dd>
+        <dt>素材类型</dt><dd>离线录制回放 · 未接入真实公告源</dd>
+        <dt>原始标题</dt><dd class="num">【设计演示】回放素材：季度经营情况摘要</dd>
+        <dt>标的</dt><dd class="num">000538 · 云南白药</dd>
+        <dt>发布时间</dt><dd class="num">2026-10-09 16:40</dd>
+        <dt>抓取时间</dt><dd class="num">2026-10-09 16:41</dd>
+        <dt>内容指纹</dt><dd class="num">（演示环境未生成 · 正式环境为 sha256）</dd>
+        <dt>可信度</dt><dd>设计演示素材 · 不得作为投资事实引用</dd>
+      </dl>
+
+      <h2>录制内容（回放）</h2>
+      <div class="record">
+        <p class="quote">
+          以下为设计评审用的假设性素材，不是真实披露内容：假设该标的在最近一个报告期内，
+          经营活动产生的现金流量净额与同期净利润的匹配度较上一报告期下降。
+        </p>
+        <p>
+          素材中同时给出了两个需要核对的口径问题：一是本次报告期与去年同期是否同口径；
+          二是该项下降是否来自一次性项目（费用计提、应收款项减值等）而非经常性经营变化。
+        </p>
+        <p>
+          素材未包含的内容：完整财务报表、应收账款账龄表、审计意见、管理层说明。
+          因此系统不能据此判断盈利质量是否真的恶化，只能提出需要核对的问题。
+        </p>
+      </div>
+
+      <h2>系统据此做了什么（以及没做什么）</h2>
+      <div class="record">
+        <p>
+          <b>做了：</b>把它关联到 <span class="num">000538</span> 的研究假设，
+          列出一条「待核实问题」列表，并把它标记为「草稿 · 待人工复核」。
+        </p>
+        <p>
+          <b>没做：</b>没有生成目标价，没有输出「买入 / 卖出」结论，没有覆盖你已审核的研究观点，
+          也没有调用任何大模型（无新增决策价值时 AI 调用为 0）。
+        </p>
+      </div>
+
+      <footer>
+        <p>说明：本源码属于 Investment OS v3 前端原型的演示素材，随构建一起发布，不联网。</p>
+        <ul>
+          <li>正式环境下，此页会被替换为该事件实际抓取到的原始来源链接。</li>
+          <li>若某个事件没有取得原文，界面不会给出可点击链接，而是明确写「未取得原文，因此不作为已核实事实」。</li>
+          <li>证据必须同时具备：原文链接 · 发布时间 · 关联标的 · 影响说明，缺一项即标为「待核实」。</li>
+        </ul>
+        <p style="margin-top: 14px"><a class="back" href="../index.html">← 返回 Investment OS</a></p>
+      </footer>
+    </div>
+  </body>
+</html>

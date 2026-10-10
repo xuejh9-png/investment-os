@@ -1,0 +1,6 @@
+account_scope,data_date,nav,external_flow,source
+demo_portfolio,2026-09-01,100000,0,example
+demo_portfolio,2026-09-02,110000,0,example
+demo_portfolio,2026-09-03,160000,50000,example
+demo_portfolio,2026-09-04,152000,0,example
+demo_portfolio,2026-09-05,165000,0,example

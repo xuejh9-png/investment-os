@@ -1,0 +1,5 @@
+external_id,occurred_at,account,type,symbol,name,market,quantity,price,amount,fee,tax,currency,transfer_ref,source,note
+demo-deposit-001,2026-10-10T09:00:00+08:00,演示账户,DEPOSIT,,,,,,10000,0,0,CNY,,csv_sample,外部入金，不计投资收益
+demo-buy-001,2026-10-10T10:00:00+08:00,演示账户,BUY,600000,浦发银行,CN,100,10,,5,0,CNY,,csv_sample,示例买入
+demo-dividend-001,2026-10-20T15:00:00+08:00,演示账户,DIVIDEND,600000,浦发银行,CN,,,30,0,3,CNY,,csv_sample,示例分红
+

@@ -1,0 +1,63 @@
+#!/bin/zsh
+
+set -u
+
+PROJECT_DIR="$HOME/Library/Application Support/Investment OS"
+PYTHON="$PROJECT_DIR/.venv/bin/python"
+APP_FILE="$PROJECT_DIR/app.py"
+DATA_DIR="$PROJECT_DIR/data"
+PID_FILE="$DATA_DIR/investment-os.pid"
+LOG_FILE="$DATA_DIR/investment-os.log"
+PORT=8501
+URL="http://localhost:$PORT"
+
+show_error() {
+  /usr/bin/osascript -e "display dialog \"$1\" with title \"Investment OS\" buttons {\"知道了\"} default button \"知道了\" with icon stop"
+}
+
+if [[ ! -x "$PYTHON" || ! -f "$APP_FILE" ]]; then
+  show_error "找不到 Investment OS 本地运行环境。请把这个提示交给 Codex 排查。"
+  exit 1
+fi
+
+/bin/mkdir -p "$DATA_DIR"
+
+if [[ -f "$PID_FILE" ]]; then
+  EXISTING_PID="$(/bin/cat "$PID_FILE" 2>/dev/null || true)"
+  if [[ "$EXISTING_PID" == <-> ]] && /bin/kill -0 "$EXISTING_PID" 2>/dev/null; then
+    EXISTING_COMMAND="$(/bin/ps -p "$EXISTING_PID" -o command= 2>/dev/null || true)"
+    if [[ "$EXISTING_COMMAND" == *"$PROJECT_DIR/app.py"* ]]; then
+      /usr/bin/open "$URL"
+      exit 0
+    fi
+  fi
+  /bin/rm -f "$PID_FILE"
+fi
+
+if /usr/sbin/lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then
+  show_error "本机端口 $PORT 已被其他程序占用，Investment OS 无法启动。"
+  exit 1
+fi
+
+cd "$PROJECT_DIR" || exit 1
+/usr/bin/nohup "$PYTHON" -m streamlit run "$APP_FILE" \
+  --server.headless true \
+  --server.port "$PORT" \
+  --browser.gatherUsageStats false \
+  >"$LOG_FILE" 2>&1 &
+SERVER_PID=$!
+print -r -- "$SERVER_PID" > "$PID_FILE"
+
+for _ in {1..40}; do
+  if /usr/bin/curl -fsS "$URL/_stcore/health" >/dev/null 2>&1; then
+    /usr/bin/open "$URL"
+    exit 0
+  fi
+  /bin/sleep 0.25
+done
+
+/bin/kill "$SERVER_PID" 2>/dev/null || true
+/bin/rm -f "$PID_FILE"
+show_error "启动超时。请把项目 data/investment-os.log 交给 Codex 排查。"
+exit 1
+

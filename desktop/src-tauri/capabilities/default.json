@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Core window permissions for the Investment OS main window. The webview is deliberately given no shell or filesystem access: the Python bridge is spawned and owned by the Rust layer, and reaches the UI only over a token-protected loopback port.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -10,43 +10,10 @@
  */
 
 import { buildScenario } from "../fixtures/demo";
-import type {
-  Account,
-  AppData,
-  DecisionRecord,
-  HealthSummary,
-  Holding,
-  MarketEvent,
-  NotificationItem,
-  OpportunityCandidate,
-  ResearchDossier,
-  ScenarioKey,
-  WatchItem,
-} from "../types";
+import type { ApiClient } from "./contract";
+import { createHttpClient, createUnavailableClient, resolveBridge } from "./httpClient";
 
-export interface ApiClient {
-  readonly mode: "design_fixture";
-  /** GET /api/health */
-  getHealth(scenario: ScenarioKey): Promise<HealthSummary>;
-  /** GET /api/accounts */
-  getAccounts(scenario: ScenarioKey): Promise<Account[]>;
-  /** GET /api/holdings */
-  getHoldings(scenario: ScenarioKey): Promise<Holding[]>;
-  /** GET /api/watchlist */
-  getWatchlist(scenario: ScenarioKey): Promise<WatchItem[]>;
-  /** GET /api/events */
-  getEvents(scenario: ScenarioKey): Promise<MarketEvent[]>;
-  /** GET /api/research/:id */
-  getResearch(scenario: ScenarioKey, symbol: string): Promise<ResearchDossier | null>;
-  /** GET /api/opportunities */
-  getOpportunities(scenario: ScenarioKey): Promise<OpportunityCandidate[]>;
-  /** GET /api/decisions */
-  getDecisions(scenario: ScenarioKey): Promise<DecisionRecord[]>;
-  /** GET /api/notifications */
-  getNotifications(scenario: ScenarioKey): Promise<NotificationItem[]>;
-  /** Full snapshot used for first paint; mirrors a single BFF aggregation call. */
-  getSnapshot(scenario: ScenarioKey): Promise<AppData>;
-}
+export type { ApiClient, ApiMode } from "./contract";
 
 function withLatency<T>(value: T, ms = 0): Promise<T> {
   if (ms <= 0) return Promise.resolve(value);
@@ -72,7 +39,25 @@ export const fixtureClient: ApiClient = {
 };
 
 /**
- * Which client the app uses. Kept as a single switch so a future
- * `httpClient` (FastAPI at 127.0.0.1) can be selected by env without touching pages.
+ * Which client the app uses.
+ *
+ *   * A desktop build injects `window.__INVESTMENT_OS_BRIDGE__` (port + token), so the
+ *     app reads the real ledger through the local Python bridge.
+ *   * Opened as a static file (the file:// design prototype) there is no bridge, and the
+ *     app falls back to the design fixture so the UI review still works.
+ *
+ * Pages never see this choice — they only ever call `api`.
  */
-export const api: ApiClient = fixtureClient;
+function selectClient(): ApiClient {
+  const { mode, config } = resolveBridge();
+  if (mode === "live_backend" && config) return createHttpClient(config);
+  if (mode === "backend_unavailable") {
+    return createUnavailableClient("桌面外壳未能启动本地数据服务");
+  }
+  return fixtureClient;
+}
+
+export const api: ApiClient = selectClient();
+
+/** True when the app is reading the real local ledger rather than design fixtures. */
+export const isLiveBackend: boolean = api.mode !== "design_fixture";

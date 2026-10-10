@@ -27,4 +27,11 @@ frontend/.vite/
 # Playwright 中间产物
 frontend/test-results/
 frontend/playwright-report/
+# --- v4 desktop shell (Tauri) ---
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/build/
+# 冻结的 Python Sidecar（由 desktop/scripts/build-sidecar.sh 生成，不入库）
+desktop/src-tauri/binaries/
 

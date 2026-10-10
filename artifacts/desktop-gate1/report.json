@@ -1,0 +1,45 @@
+{
+  "steps": [
+    {
+      "step": "today_light_live",
+      "consoleErrors": 0
+    },
+    {
+      "step": "backend_unavailable",
+      "retryButton": true
+    }
+  ],
+  "problems": [],
+  "api": {
+    "accounts": 1,
+    "holdings": [
+      {
+        "symbol": "000538",
+        "mark_price": 51.4,
+        "stale": false
+      },
+      {
+        "symbol": "159516",
+        "mark_price": 0.622,
+        "stale": false
+      },
+      {
+        "symbol": "159567",
+        "mark_price": 0.679,
+        "stale": false
+      }
+    ],
+    "trading_day": "2026-10-09",
+    "account_coverage": {
+      "connected": 0,
+      "known": 1
+    },
+    "watchlist_600519_mark": null
+  },
+  "render": {
+    "holdingsTableContainsYunnanBaiyao": true,
+    "holdingsTableContainsKweichowPrice": false
+  },
+  "generatedAt": "2026-10-10T03:05:52.773Z",
+  "artifact": "frontend/dist/index.html (single-file, file://) + frozen bridge binary"
+}

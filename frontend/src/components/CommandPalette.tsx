@@ -10,6 +10,7 @@ import { ArrowRight, BookOpen, CornerDownLeft, Home, Radar, Search, Settings2, W
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
 import { NAV_ROUTES, type Route } from "../router";
+import { api } from "../api/client";
 import { DemoBadge, Tag } from "./ui";
 
 interface Command {
@@ -32,6 +33,8 @@ const PAGE_ICONS: Record<string, typeof Home> = {
 
 export function CommandPalette({ navigate }: { navigate: (route: Route) => void }) {
   const { paletteOpen, setPaletteOpen, data, toggleSidebar, toggleTheme, openDetail } = useApp();
+  /** Entries below come from `data`, so their provenance follows the active data source. */
+  const isDemoData = api.mode === "design_fixture";
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -67,7 +70,7 @@ export function CommandPalette({ navigate }: { navigate: (route: Route) => void 
       group: "证券",
       label: `${h.name} · ${h.symbol}`,
       hint: h.asset_type === "etf" ? "ETF · 持仓" : "股票 · 持仓",
-      demo: true,
+      demo: isDemoData,
       run: () => openDetail(h.symbol),
     }));
 
@@ -76,7 +79,7 @@ export function CommandPalette({ navigate }: { navigate: (route: Route) => void 
       group: "证券",
       label: `${w.name} · ${w.symbol}`,
       hint: "自选",
-      demo: true,
+      demo: isDemoData,
       run: () => navigate({ name: "research", symbol: w.symbol }),
     }));
 
@@ -85,7 +88,7 @@ export function CommandPalette({ navigate }: { navigate: (route: Route) => void 
       group: "研究",
       label: `研究 ${r.name}`,
       hint: `#/research/${r.symbol}`,
-      demo: true,
+      demo: isDemoData,
       run: () => navigate({ name: "research", symbol: r.symbol }),
     }));
 
@@ -184,7 +187,7 @@ export function CommandPalette({ navigate }: { navigate: (route: Route) => void 
             placeholder="搜索证券、研究报告、页面或命令…"
             className="w-full bg-transparent text-md text-text outline-none placeholder:text-text-muted"
           />
-          <Tag tone="warn">设计演示</Tag>
+          {isDemoData ? <Tag tone="warn">设计演示</Tag> : <Tag tone="ok">本机账本</Tag>}
         </div>
 
         <div id="palette-list" role="listbox" ref={listRef} className="max-h-[46vh] overflow-y-auto scroll-quiet py-1.5">
@@ -237,7 +240,7 @@ export function CommandPalette({ navigate }: { navigate: (route: Route) => void 
             <span>Esc 关闭</span>
           </span>
           <span className="flex items-center gap-1.5">
-            搜索结果中的证券与研究入口均为设计演示数据
+            {isDemoData ? "搜索结果中的证券与研究入口均为设计演示数据" : "搜索结果来自本机账本与本地研究记录"}
             <ArrowRight size={11} />
           </span>
         </div>

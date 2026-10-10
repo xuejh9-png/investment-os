@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
-import { DemoBadge } from "./ui";
+import { DataSourceBadge } from "./ui";
 
 export function PageFrame({
   eyebrow,
@@ -28,7 +28,7 @@ export function PageFrame({
         <div className="min-w-0">
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <span className="text-2xs font-semibold uppercase tracking-[0.07em] text-text-muted">{eyebrow}</span>
-            <DemoBadge />
+            <DataSourceBadge />
           </div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-text">{title}</h1>
           {description ? <p className="mt-1 max-w-[760px] text-base text-text-secondary">{description}</p> : null}

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Investment OS v4 桌面化 · Gate 0 审计报告</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#16181d; --ink-2:#4a4f5a; --ink-3:#7a808c;
+    --line:#e4e6ea; --line-2:#eef0f3;
+    --accent:#3d5afe; --accent-soft:#eef1ff;
+    --ok:#0f9d58; --ok-soft:#e8f6ee;
+    --warn:#b7791f; --warn-soft:#fdf5e6;
+    --bad:#d93025; --bad-soft:#fdecea;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:960px;margin:0 auto;padding:40px 28px 80px}
+  header{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:30px}
+  .eyebrow{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:27px;line-height:1.3;margin:10px 0 12px;letter-spacing:-.01em}
+  .meta{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12.5px;color:var(--ink-2);background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:3px 11px}
+  .chip b{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:12px}
+  h2{font-size:18px;margin:38px 0 14px;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+  h2 .n{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:6px;
+    background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:700;flex:none}
+  h3{font-size:15px;margin:22px 0 8px;color:var(--ink)}
+  p{margin:9px 0;color:var(--ink-2)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+  .verdict{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:10px;padding:18px 20px}
+  .verdict p{color:var(--ink);margin:7px 0}
+  .big{font-size:17px;font-weight:600;color:var(--ink);margin:0 0 6px}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line-2);vertical-align:top}
+  th{font-size:12px;color:var(--ink-3);font-weight:600;letter-spacing:.03em;text-transform:uppercase;
+    border-bottom:1px solid var(--line)}
+  td code,p code,li code{font-family:var(--mono);font-size:12.5px;background:#f1f2f5;border-radius:4px;padding:1px 5px;color:#2b2f36}
+  .tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:5px;padding:1px 7px;white-space:nowrap}
+  .t-ok{background:var(--ok-soft);color:var(--ok)}
+  .t-bad{background:var(--bad-soft);color:var(--bad)}
+  .t-warn{background:var(--warn-soft);color:var(--warn)}
+  .risk{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:15px 18px;margin:10px 0}
+  .risk.p0{border-left:3px solid var(--bad)}
+  .risk.p1{border-left:3px solid var(--warn)}
+  .risk.p2{border-left:3px solid var(--ink-3)}
+  .risk .ttl{font-weight:650;color:var(--ink);font-size:14.5px;margin-bottom:5px}
+  .risk p{margin:5px 0;font-size:13.5px}
+  ul{margin:8px 0;padding-left:20px;color:var(--ink-2)}
+  li{margin:5px 0}
+  .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+  .kpi .k{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .kpi .k .v{font-size:20px;font-weight:650;font-family:var(--mono);letter-spacing:-.02em}
+  .kpi .k .l{font-size:12px;color:var(--ink-3);margin-top:2px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0;margin:10px 0;overflow:hidden}
+  summary{cursor:pointer;padding:12px 16px;font-weight:600;font-size:14px;color:var(--ink);list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸";color:var(--accent);margin-right:8px;display:inline-block;transition:transform .15s}
+  details[open] summary::before{transform:rotate(90deg)}
+  details .body{padding:0 16px 14px;border-top:1px solid var(--line-2)}
+  .ask{display:flex;gap:12px;background:var(--accent-soft);border:1px solid #d9dfff;border-radius:11px;padding:15px 18px;margin:11px 0}
+  .ask .no{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+  .ask .c{font-size:14px;color:var(--ink)}
+  .ask .c b{display:block;margin-bottom:3px}
+  .ask .c span{color:var(--ink-2);font-size:13.5px}
+  footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-3)}
+  .nowrap{white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Investment OS v4 · macOS 桌面化</div>
+  <h1>Gate 0 审计报告：现状、风险与下一步</h1>
+  <div class="meta">
+    <span class="chip">审计日期 <b>2026-10-10</b></span>
+    <span class="chip">基线 commit <b>dad4ef7</b></span>
+    <span class="chip">机器 <b>arm64 · macOS 26.5.1</b></span>
+    <span class="chip">方式 <b>只读</b></span>
+  </div>
+</header>
+
+<div class="verdict">
+  <p class="big">一句话结论</p>
+  <p>你满意的「最新版」其实是<b>两个互不连通的半成品</b>：一个好看的 <b>React 原型界面（读的是演示假数据）</b> + 一个能算账的 <b>Streamlit 后台（连着真数据库）</b>。</p>
+  <p>要做成「React 界面 + 真实账本」的 Mac 应用，缺的正是中间那根「电话线」——任务包假设「已有 FastAPI 接口可以复用」，但<b>本仓库根本没有接口</b>。所以第一步不是包壳，而是<b>先补一层最薄的只读接口</b>。</p>
+  <p>另外一个必须先处理的事：<b>演示价格和真实价格存在同一张表里</b>，稍有不慎桌面版就会把假价格当真价格给你看。</p>
+</div>
+
+<h2><span class="n">1</span>技术栈核对：任务包的假设 vs 实况</h2>
+<p>任务包假设了几件事，我逐条对着真实代码验了一遍。三条对、两条不对——不对的很关键。</p>
+<table>
+  <thead><tr><th>任务包的假设</th><th>真实情况</th><th>判定</th></tr></thead>
+  <tbody>
+    <tr><td>最新前端是 React？</td><td>是。React 18.3 + TS 5.6 + Vite 5 + Tailwind 3，约 5100 行源码</td><td><span class="tag t-ok">成立</span></td></tr>
+    <tr><td>现有后端是 FastAPI？</td><td>不是。后端是 <b>Streamlit</b>，全仓库搜不到 fastapi</td><td><span class="tag t-bad">不成立</span></td></tr>
+    <tr><td>React 与 Python 怎么通信？</td><td><b>完全不通信</b>。前端只读本地演示假数据（搜 fetch / localhost 零命中）</td><td><span class="tag t-bad">不成立</span></td></tr>
+    <tr><td>是否已有打包器？</td><td>没有。没有 Tauri / Electron / pywebview 任何痕迹</td><td><span class="tag t-warn">需新建</span></td></tr>
+    <tr><td>机器架构？</td><td>arm64（Apple Silicon），macOS 26.5.1</td><td><span class="tag t-ok">已确认</span></td></tr>
+  </tbody>
+</table>
+
+<h2><span class="n">2</span>数据库实况（只读查询）</h2>
+<p>路径 <code>data/investment_os.db</code>，WAL 模式，schema 版本 1，<b>完整性检查通过</b>。</p>
+<div class="kpi">
+  <div class="k"><div class="v">1</div><div class="l">账户</div></div>
+  <div class="k"><div class="v">0</div><div class="l">交易流水</div></div>
+  <div class="k"><div class="v">3</div><div class="l">持仓快照</div></div>
+  <div class="k"><div class="v">20</div><div class="l">报价</div></div>
+  <div class="k"><div class="v">8</div><div class="l">观察池</div></div>
+  <div class="k"><div class="v">1</div><div class="l">预警</div></div>
+</div>
+<p style="font-size:13.5px">⚠️ 那 20 条报价里，<b>8 条是演示假数据（offline_demo_fixture）</b>，和真实行情（AKShare）躺在同一张表、同一套编号规则里——这就是下面第一条风险的来源。</p>
+
+<h2><span class="n">3</span>风险清单（按严重度）</h2>
+
+<div class="risk p0">
+  <div class="ttl">🔴 R-1 · P0 阻断：演示价格和真实价格混在一起，可能被当成真价格</div>
+  <p>演示假报价和真实行情<b>同表、同键、同一天</b>。系统挑哪一条，取决于两次抓取的先后顺序——纯属碰运气。碰巧现在真实数据更晚，所以"侥幸"取到了真价格。</p>
+  <p><b>影响</b>：验收项「演示报价不得进入正式估值」<b>必然失败</b>。这是数据误导事故，容忍度为零。</p>
+  <p><b>处理</b>：必须在「接真账本之前」修掉（给报价表加一个"是不是演示"的标记，取值时过滤掉演示数据）。</p>
+</div>
+
+<div class="risk p1">
+  <div class="ttl">🟠 R-2 · 没有后端接口层</div>
+  <p>界面和算账逻辑完全没解耦。这就是"不能只包个壳"的根本原因，也是 Gate 1 的主要工作量。</p>
+</div>
+
+<div class="risk p1">
+  <div class="ttl">🟠 R-3 · 桌面启动器指向一个不存在的文件夹</div>
+  <p>现有启动器假定项目在 <code>~/Library/Application Support/Investment OS</code>，<b>这个目录不存在</b>。真实的项目在桌面。所以现在桌面上那个「启动 Investment OS」会弹错误框。</p>
+</div>
+
+<div class="risk p1">
+  <div class="ttl">🟠 R-4 · 数据库放在项目文件夹里</div>
+  <p>真库在 <code>data/</code> 下。桌面版应迁到 macOS 用户级「应用数据」目录，避免升级/搬动项目时把账本弄丢。</p>
+</div>
+
+<div class="risk p2">
+  <div class="ttl">🟡 R-5 ~ R-8 · 其余</div>
+  <p>刷新条数口径错误（把"处理了几个标的"当成"更新了几行"）· 日志涨到 15MB 且无轮转 · 密钥用明文 .env（未入 git，但未用系统钥匙串）· 无交易日历与后台调度。</p>
+</div>
+
+<h2><span class="n">4</span>构建工具链：还缺什么</h2>
+<table>
+  <thead><tr><th>工具</th><th>状态</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td>Node / npm</td><td><span class="tag t-ok">已装</span></td><td>前端构建</td></tr>
+    <tr><td>Xcode 命令行工具</td><td><span class="tag t-ok">已装</span></td><td>编译原生</td></tr>
+    <tr><td>Python 3.13 / venv</td><td><span class="tag t-ok">已装</span></td><td>后台与 Sidecar</td></tr>
+    <tr><td><b>Rust / cargo</b></td><td><span class="tag t-bad">缺</span></td><td>Tauri 桌面包壳必需</td></tr>
+    <tr><td><b>PyInstaller</b></td><td><span class="tag t-bad">缺</span></td><td>把 Python 后台打成独立程序必需</td></tr>
+  </tbody>
+</table>
+<p style="font-size:13.5px">这两个是<b>打包装机上的工具</b>，不是给最终用户装的。装 Rust 大约要 1–2 GB 磁盘、几分钟下载。</p>
+
+<h2><span class="n">5</span>本轮已做的安全动作</h2>
+<ul>
+  <li>v4 交付包落位到 <code>design-brief-desktop/</code>（14 个条目）。</li>
+  <li>建立 git 可回滚基线：<code>dad4ef7</code>（此前仓库<b>一次提交都没有</b>）。</li>
+  <li>数据库<b>在线备份</b> + 项目代码快照 → <code>~/Desktop/InvestmentOS_backups/20261010-101316/</code>（项目目录之外）。</li>
+  <li>把 <code>design-brief-desktop/</code>、<code>.workbuddy/</code> 加进 <code>.gitignore</code>，真实持仓截图不进版本库。</li>
+  <li>全程只读，<b>未改一行业务代码、未写一条真实记录</b>。</li>
+</ul>
+
+<h2><span class="n">6</span>下一步：Gate 1（最小桌面闭环）</h2>
+<p>目标：先做出一个<b>真能双击打开、能看到界面、能读账本</b>的最小版本，用<b>隔离测试库</b>，绝不碰真实账本。</p>
+<ol>
+  <li>切独立分支（基线 <code>dad4ef7</code> 可随时回滚）</li>
+  <li>装 Rust + PyInstaller</li>
+  <li>补最薄只读接口（只监听本机 127.0.0.1 + 每次会话临时口令），复用现有算账模块，接隔离测试库</li>
+  <li>前端一行切换数据源（接口早就预留好了），页面不动</li>
+  <li>建 Tauri 窗口外壳，加图标、单实例、进程生命周期管理</li>
+  <li>把 Python 后台打成 arm64 独立程序并塞进应用</li>
+  <li>构建 <code>.app</code>，Finder 双击启动，反复开关 3 次确认无残留进程</li>
+  <li>出报告 + 运行截图，<b>停下等你确认</b></li>
+</ol>
+
+<h2><span class="n">7</span>需要你拍板的三件事</h2>
+<div class="ask"><div class="no">1</div><div class="c"><b>是否现在开始装 Rust 工具链（约 1–2 GB）和 PyInstaller？</b><span>这是 Gate 1 的前置条件。</span></div></div>
+<div class="ask"><div class="no">2</div><div class="c"><b>认可"新增最薄只读接口"这个方案吗？</b><span>仓库没有现成接口，我会补一层最小的、只对本机开放、带临时口令的只读接口，复用你现有的算账逻辑，不重写。</span></div></div>
+<div class="ask"><div class="no">3</div><div class="c"><b>R-1 数据破口什么时候修？</b><span>建议在 Gate 2「接真账本时」一并修（Gate 1 用隔离测试库，可以先不动）。</span></div></div>
+
+<footer>
+  数据来源：对本工作区真实源码与真实数据库的只读审计。详细版见 <code>docs/DESKTOP_00_CURRENT_AUDIT.md</code>，汇报版见 <code>docs/DESKTOP_00_GATE0_REPORT.md</code>。<br>
+  本报告未修改任何业务代码，未写入任何真实数据库记录。
+</footer>
+
+</div>
+</body>
+</html>

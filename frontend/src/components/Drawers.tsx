@@ -10,7 +10,7 @@ import { ArrowUpRight, BookOpen, ExternalLink, ShieldAlert, X } from "lucide-rea
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
 import { formatDateTime } from "../lib/format";
-import { Tag, DemoBadge, ProvenanceChip, ReliabilityChip, LinkButton } from "./ui";
+import { Tag, DataSourceBadge, ProvenanceChip, ReliabilityChip, LinkButton } from "./ui";
 import type { Route } from "../router";
 
 function DrawerShell({
@@ -92,7 +92,7 @@ export function NotificationDrawer({ navigate }: { navigate: (route: Route) => v
       subtitle={`${total} 条未处理 · 按重要性排序，不是持续弹窗`}
     >
       <div className="mb-3 flex items-center gap-2">
-        <DemoBadge />
+        <DataSourceBadge />
       </div>
 
       {levels.map((group) => {
@@ -213,7 +213,7 @@ export function SecurityDrawer({ navigate }: { navigate: (route: Route) => void 
       subtitle={`${symbol} · ${holding ? "持仓" : "自选"}${holding?.asset_type === "etf" || research?.asset_type === "etf" ? " · ETF" : " · 股票"}`}
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <DemoBadge />
+        <DataSourceBadge />
         {holding?.needs_reconciliation ? (
           <Tag tone="warn">
             <ShieldAlert size={11} /> 需核账

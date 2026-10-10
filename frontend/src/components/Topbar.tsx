@@ -11,8 +11,7 @@ import { useApp } from "../state/app";
 import { NAV_ROUTES, type Route } from "../router";
 import { SCENARIO_LABELS } from "../fixtures/demo";
 import type { ScenarioKey } from "../types";
-import { DemoBadge } from "./ui";
-
+import { DemoBadge, Tag } from "./ui";
 const SCENARIOS = Object.keys(SCENARIO_LABELS) as ScenarioKey[];
 
 function routeLabel(route: Route): string {
@@ -28,7 +27,9 @@ export function Topbar({
   route: Route;
   onOpenSearch: () => void;
 }) {
-  const { resolvedTheme, toggleTheme, toggleSidebar, setNotificationsOpen, data, setScenario, scenario } = useApp();
+  const { resolvedTheme, toggleTheme, toggleSidebar, setNotificationsOpen, data, setScenario, scenario, backendMode } = useApp();
+  const isDemo = backendMode === "design_fixture";
+  const isLive = backendMode === "live_backend";
   const [reviewOpen, setReviewOpen] = useState(false);
   const reviewRef = useRef<HTMLDivElement>(null);
 
@@ -76,9 +77,18 @@ export function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <DemoBadge className="mr-1 hidden sm:inline-flex" />
+        {isLive ? (
+          <Tag tone="ok" className="mr-1 hidden sm:inline-flex" title={`数据来源：本机 SQLite 账本（${data.health.trading_day}）`}>
+            本地账本已连接
+          </Tag>
+        ) : isDemo ? (
+          <DemoBadge className="mr-1 hidden sm:inline-flex" />
+        ) : (
+          <Tag tone="warn" className="mr-1 hidden sm:inline-flex">本地账本未连接</Tag>
+        )}
 
-        <div className="relative" ref={reviewRef}>
+        {isDemo ? (
+          <div className="relative" ref={reviewRef}>
           <button
             type="button"
             onClick={() => setReviewOpen(!reviewOpen)}
@@ -124,6 +134,7 @@ export function Topbar({
             </div>
           ) : null}
         </div>
+        ) : null}
 
         <button
           type="button"

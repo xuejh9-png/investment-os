@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Investment OS",
+  "version": "0.1.0",
+  "identifier": "com.investmentos.desktop",
+  "build": {
+    "frontendDist": "../../frontend/dist"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "category": "Finance",
+    "shortDescription": "本地优先的个人投资研究工作台",
+    "longDescription": "Investment OS 桌面版：在本机读取同一份 SQLite 账本，保留原有 Linear 风格界面与浅深主题。不自动交易，不用演示数据充当真实估值。",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "externalBin": ["binaries/investment-os-bridge"]
+  }
+}

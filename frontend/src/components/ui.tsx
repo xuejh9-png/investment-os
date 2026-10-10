@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed, ExternalLink, Info, XCircle } from "lucide-react";
 import { cn } from "../lib/cn";
 import { formatDateTime, EM_DASH } from "../lib/format";
+import { api } from "../api/client";
 import type { Provenance, Reliability } from "../types";
 
 /* ------------------------------------------------------------------ card */
@@ -107,6 +108,33 @@ export function DemoBadge({ className, label = "设计演示 · 非真实数据"
       {label}
     </span>
   );
+}
+
+/* ------------------------------------------------------------------ data source marker */
+
+/**
+ * Says where the numbers on screen came from.
+ *
+ * The design prototype must be loudly labelled as demo. A desktop build reading the real
+ * ledger must NOT carry that label — and when the local service is down it must say so,
+ * rather than looking like a demo.
+ */
+export function DataSourceBadge({ className }: { className?: string }) {
+  if (api.mode === "live_backend") {
+    return (
+      <Tag tone="ok" className={className}>
+        本机账本 · 非演示数据
+      </Tag>
+    );
+  }
+  if (api.mode === "backend_unavailable") {
+    return (
+      <Tag tone="warn" className={className}>
+        本地账本未连接
+      </Tag>
+    );
+  }
+  return <DemoBadge className={className} />;
 }
 
 /* ------------------------------------------------------------------ provenance */

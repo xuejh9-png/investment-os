@@ -14,7 +14,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "../api/client";
+import { api, isLiveBackend } from "../api/client";
+import type { ApiMode } from "../api/contract";
+import { resolveBridge, waitForBridge } from "../api/httpClient";
 import type { AppData, EventReviewState, ScenarioKey } from "../types";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -44,6 +46,11 @@ function writeLS(key: string, value: string): void {
 }
 
 export interface AppContextValue {
+  /** `live_backend` = reading the real local ledger; `design_fixture` = static prototype. */
+  backendMode: ApiMode;
+  /** Re-run the snapshot request after a connection failure. */
+  reload: () => void;
+
   theme: ThemeMode;
   resolvedTheme: "light" | "dark";
   setTheme: (mode: ThemeMode) => void;
@@ -149,19 +156,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
   }, [resolvedTheme]);
 
-  // The data seam is async by contract (it will become HTTP later). The fixture client
-  // resolves on the next microtask, so the splash below is on screen for one frame.
+  // The data seam is async. In a desktop build it is a real loopback request to the
+  // Python bridge, so it can legitimately fail: show a connection state, never a blank
+  // page and never someone else's numbers.
   const [data, setData] = useState<AppData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     setData(null);
-    api.getSnapshot(scenario).then((snapshot) => {
+    setLoadError(null);
+    void (async () => {
+      // The Python sidecar is spawned by the desktop shell just before the window
+      // appears, so wait for it to answer before the first request. In fixture mode
+      // this is a no-op.
+      const { mode, config } = resolveBridge();
+      if (mode === "live_backend" && config) await waitForBridge(config);
+      const snapshot = await api.getSnapshot(scenario);
       if (alive) setData(snapshot);
+    })().catch((error: unknown) => {
+      if (!alive) return;
+      setLoadError(error instanceof Error ? error.message : String(error));
     });
     return () => {
       alive = false;
     };
-  }, [scenario]);
+  }, [scenario, attempt]);
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   const setTheme = useCallback((mode: ThemeMode) => {
     setThemeState(mode);
@@ -207,6 +229,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openDetail = useCallback((symbol: string | null) => setDetailSymbol(symbol), []);
 
   const value: AppContextValue = {
+    backendMode: api.mode,
+    reload,
     theme,
     resolvedTheme,
     setTheme,
@@ -231,10 +255,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
     openDetail,
   };
 
+  if (loadError) {
+    return (
+      <AppContext.Provider value={value}>
+        <div className="flex h-full flex-col items-center justify-center gap-3 bg-bg px-8 text-center">
+          <div className="text-lg font-semibold text-text">本地数据服务未连接</div>
+          <div className="max-w-[460px] text-base text-text-muted">{loadError}</div>
+          <ul className="max-w-[520px] text-left text-sm text-text-muted">
+            <li>· 服务可能仍在启动中，稍等几秒后重试。</li>
+            <li>· 若反复失败，请查看日志：<span className="font-mono">~/Library/Application Support/com.investmentos.desktop/logs/</span></li>
+          </ul>
+          <button
+            type="button"
+            onClick={reload}
+            className="mt-1 rounded-control border border-line bg-surface px-3 py-1.5 text-md font-medium text-text transition-colors duration-150 hover:bg-hover"
+          >
+            重新连接
+          </button>
+          <div className="text-2xs text-text-muted">不会显示任何推测数据；未连接时界面保持为空。</div>
+        </div>
+      </AppContext.Provider>
+    );
+  }
+
   if (!data) {
     return (
       <AppContext.Provider value={value}>
-        <div className="flex h-full items-center justify-center bg-bg text-text-muted">正在载入设计演示数据…</div>
+        <div className="flex h-full flex-col items-center justify-center gap-2 bg-bg text-text-muted">
+          <div className="text-md">{isLiveBackend ? "正在连接本地数据服务…" : "正在载入设计演示数据…"}</div>
+          {isLiveBackend ? (
+            <div className="text-sm text-text-muted">正在启动本地投资引擎并读取账本，请稍候。</div>
+          ) : null}
+        </div>
       </AppContext.Provider>
     );
   }

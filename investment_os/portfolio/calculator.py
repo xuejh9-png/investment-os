@@ -58,21 +58,28 @@ def calculate_portfolio(
     *,
     as_of: date | None = None,
     stale_after_days: int = 4,
+    quotes_override: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Calculate positions from latest verified baseline snapshots plus later transactions.
 
     Average-cost accounting is used. A snapshot cost is marked as derived whenever it came
     from snapshot market value minus snapshot floating P&L; it is not represented as a trade.
+
+    ``quotes_override`` lets a caller (the desktop read-only API) supply an already
+    quality-filtered symbol->quote mapping instead of the unfiltered
+    ``Repository.latest_quotes()``. When omitted, behaviour is unchanged.
     """
     as_of = as_of or date.today()
     accounts = {int(row["id"]): row for row in repo.list_accounts()}
     snapshots = repo.latest_snapshots()
-    quote_rows = repo.latest_quotes()
-    quotes: dict[str, dict[str, Any]] = {}
-    for row in quote_rows:
-        current = quotes.get(row["symbol"])
-        if current is None or row["fetched_at"] > current["fetched_at"]:
-            quotes[row["symbol"]] = row
+    if quotes_override is not None:
+        quotes: dict[str, dict[str, Any]] = dict(quotes_override)
+    else:
+        quotes = {}
+        for row in repo.latest_quotes():
+            current = quotes.get(row["symbol"])
+            if current is None or row["fetched_at"] > current["fetched_at"]:
+                quotes[row["symbol"]] = row
 
     state: dict[tuple[int, str], dict[str, Any]] = {}
     snapshot_dates: dict[tuple[int, str], str] = {}

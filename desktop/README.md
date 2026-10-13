@@ -2,8 +2,14 @@
 
 把已经满意的 React 界面和现有的 Python 投资账本，做成一个**能双击打开的 Mac 应用**。
 
-> **当前阶段：Gate 1（最小桌面闭环）**
-> 用的是**隔离测试账本**，不是你的正式账本。正式账本的接入（备份 + 可回滚迁移）属于 Gate 2，需要你单独确认。
+> **当前阶段：Gate 2 已完成（账本接入）**
+> 现在读的是**唯一那份正式账本**（原先的"隔离测试账本"阶段已结束）。
+> 迁移过程与回滚命令见 [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](../docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
+> 本应用**只读**；要录流水/导入 CSV/刷新行情/做备份，用桌面上的
+> **`Investment OS 录入台.app`**（旧版 Streamlit 界面，读写同一份账本）。
+
+> **本机已安装**：`/Applications/Investment OS.app`（用 `ditto` 从构建产物复制，字节与签名已校验）。
+> 重装即再跑一次 `ditto <构建产物> "/Applications/Investment OS.app"`。
 
 ---
 
@@ -77,13 +83,26 @@ cd desktop && npx tauri build         # 3. 打包 .app / .dmg
 
 ## 数据、日志、备份放在哪
 
-一切都在这一个文件夹里，**不在 .app 内部**（所以升级/删掉 app 不会丢数据）：
+彻底在 `.app` 外面（所以升级 / 删掉 app 不会丢数据），而且是**全项目唯一**的一份：
 
 ```
 ~/Library/Application Support/com.investmentos.desktop/
-├── data/investment_os.db     # 账本
-├── logs/bridge.log           # 本地服务日志（排障先看这个）
-└── backups/                  # 备份（Gate 2 使用）
+├── data/investment_os.db     # 唯一正式账本（本应用只读；录入台可写）
+├── backups/                  # 备份与导出（CLI 与录入台设置页写这里）
+└── logs/bridge.log           # 本应用的本地服务日志（排障先看这个）
+                             # streamlit.log 是录入台的日志，超过 5 MB 自动轮转一次
+```
+
+读写方都用**同一个路径字符串**（`investment_os/config.py: APP_DATA_DIR`），因此共用同一个 `-wal` 文件。
+**不要**用符号链接把别处指过来：SQLite 的 `-wal`/`-shm` 按路径命名，两个不同路径打开同一个库会产生
+两个 WAL，可能损坏数据。开发端到端测试用的是另一个刻意隔离的库
+`~/Library/Application Support/com.investmentos.desktop-dev/`，不要指向正式库。
+
+自检（不用开窗口，直接问随软件发布的冻结服务）：
+
+```bash
+"/Applications/Investment OS.app/Contents/MacOS/investment-os-bridge" --health \
+  --db "$HOME/Library/Application Support/com.investmentos.desktop/data/investment_os.db"
 ```
 
 ## 卸载

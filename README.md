@@ -2,45 +2,65 @@
 
 一个本地优先、低成本的个人投资研究与日频监控系统。它不会自动交易，也不会把 AI 输出当作事实或投资建议。
 
+本文件是**项目总入口文档**：目标、架构、模块、运行方式、依赖、质量门、已知风险。
+开发约束见 [`AGENTS.md`](AGENTS.md)，当前任务见 [`CURRENT_TASK.md`](CURRENT_TASK.md)。
+
 ---
 
-## v3 高保真前端原型（PR-0 / PR-1 / PR-2 交付物）
+## 1. 项目目标
 
-新前端正在 `frontend/` 下以 React + TypeScript + Tailwind + Vite 重建，目标是把 Streamlit 界面替换为
-Linear 风格的研究工作台（常驻可折叠侧边栏 / 深色浅色双主题 / ⌘K 全局搜索 / 五页真实交互）。
+1. **账本可信**：所有金额来自用户提供的真实凭据（截图基线 + 流水 + CSV），缺失的部分显示「未知」，不填 0、不推测。
+2. **数据可追溯**：每条报价带来源、数据日、抓取时间、校验状态；演示/离线价格永远不进正式估值。
+3. **研究与监控分离**：确定性的风险规则负责触发，AI 只在有事件时被调用，输出标记为「待人工核实」。
+4. **本地优先、零月费**：SQLite + 本地界面，默认不联网、不启用 AI。
 
-**打开方式**：双击项目根目录的 `Investment OS v3 高保真原型.html`
-（真身是 `frontend/dist/index.html`，单文件构建产物，可在 `file://` 下直接打开，不需要服务器）。
+## 2. 系统架构
 
-**注意**：这是设计评审用的原型，界面内所有数值均为设计演示数据，未连接任何真实券商或数据库，
-**没有修改任何业务代码**。原先的 Streamlit 版（`app.py`）保持原样可用，两者并行。
-
-| 文档 | 内容 |
-|---|---|
-| `docs/V3_00_BASELINE.md` | 现有仓库只读审计：能力清单、P0 数据风险、备份与迁移计划、技术方案取舍 |
-| `docs/V3_01_DESIGN_REVIEW.md` | 本轮交付说明：如何打开、截图清单、逐页交互、与原版差异、仍是样例的部分 |
-| `docs/V3_OPEN_QUESTIONS.md` | 需要你决策的 3 个开放问题（券商接口 / 资产规模 / 数据源优先级） |
-
-开发命令：
-
-```bash
-cd frontend
-npm run dev       # 本地开发 http://127.0.0.1:5173
-npm run build     # 重新产出 dist/index.html（单文件）
-npm run capture   # 重新生成截图到 ../artifacts/design-review/
+```
+                    ┌─────────────────────────────┐
+   双击入口 ───────▶│ 界面层（两代并行）            │
+                    │  A. Streamlit (app.py)      │
+                    │  B. React 单文件原型 (v3)     │
+                    │  C. Tauri 桌面壳 (v4/Gate1)   │
+                    └──────────┬──────────────────┘
+                               │  A: 直接调用         B: 设计 fixture
+                               │  C: 127.0.0.1 + 每次启动随机口令（只读）
+                               ▼
+                    ┌─────────────────────────────┐
+                    │ 服务/适配层                   │
+                    │  investment_os/api/desktop.py│  ← 只读契约适配（FastAPI）
+                    │  investment_os/cli.py        │  ← init/refresh/scan/backup/export
+                    └──────────┬──────────────────┘
+                               ▼
+                    ┌─────────────────────────────┐
+                    │ 领域层                        │
+                    │  portfolio/  平均成本法、TWR、回撤│
+                    │  monitoring/ 确定性风险规则      │
+                    │  ai/         事件触发 + 复核     │
+                    │  data/       行情 Provider      │
+                    └──────────┬──────────────────┘
+                               ▼
+                    ┌─────────────────────────────┐
+                    │ 存储层 storage/               │
+                    │  SQLite（WAL）11 张业务表      │
+                    └─────────────────────────────┘
 ```
 
----
+**数据流（关键路径）**
 
-## 日常打开
+1. 用户凭据（截图 / CSV / 手工录入）→ `accounts` / `transaction` / `position_snapshots` / `nav_history`。
+2. 行情 `data/providers` → `quotes_daily`（带 `source` / `data_date` / `fetched_at` / `validation_status`）。
+3. `portfolio/calculator` 用「最新快照基线 + 其后的流水 + 合格报价」算持仓、成本、盈亏、现金。
+4. 桌面只读接口在**读取边界**丢掉 `source` 含 `demo`/`fixture`/`offline` 的报价，再交给界面（这是 R-1 假价格风险在读取侧的封堵）。
+5. `monitoring/rules` 生成去重预警（指纹）；有事件才调 AI，调用记录进 `ai_runs`（含模拟标记与费用）。
 
-在桌面双击 **启动 Investment OS.app**。入口会自动启动本地服务并打开浏览器，无需打开终端。桌面的 `Investment OS` 文件夹是项目入口，指向 macOS 的 Application Support 中保存的唯一正式项目；不要删除该入口。
+## 3. 主要模块
 
-## 已实现
+### 3.0 已实现能力（已核实存在）
 
 - 多账户 SQLite 账本：买入、卖出、独立费用、分红、外部出入金、账户间转账。
 - 历史持仓快照与交易流水分离。初始三只持仓及 359.70 元现金来自用户提供的历史截图；没有补造其余约 11 万元的账户。
-- 平均成本法计算持仓、现金、已实现/未实现盈亏；缺价格或成本时返回“不可计算”。
+- 平均成本法计算持仓、现金、已实现/未实现盈亏；缺价格或成本时返回「不可计算」。
 - 完整净值/外部资金流 CSV 导入，并按独立账户范围计算 TWR 与最大回撤；模板位于 `examples/nav_history.csv`。
 - CSV 导入、字段校验和 `external_id` 幂等去重；样例位于 `examples/transactions.csv`。
 - AKShare 日线 Provider、手动刷新、命令行刷新、抓取日志、过期识别及明确标记的离线回退。
@@ -51,72 +71,245 @@ npm run capture   # 重新生成截图到 ../artifacts/design-review/
 - 中文 Streamlit 看板：总览、持仓与收益、观察池与研究、事件与预警、设置与健康。
 - 全量 CSV ZIP 导出、SQLite 在线备份、验证后恢复。
 
-## 快速启动（macOS）
+### 3.1 模块依赖表
+
+| 模块 | 路径 | 职责 | 关键依赖 |
+|---|---|---|---|
+| 配置 | `investment_os/config.py` | 读 `.env`，唯一 Settings 入口 | `python-dotenv` |
+| 存储 | `investment_os/storage/db.py` | 建表、连接、事务上下文、WAL | stdlib `sqlite3` |
+| 仓储 | `investment_os/storage/repository.py` | 全部读写 SQL、CSV 导入、去重、备份/恢复/导出 | `db.py` |
+| 报价质量护栏 | `investment_os/storage/quote_quality.py` | **演示/离线价不得进估值**的唯一定义处；纯 stdlib，便于单测 | 无 |
+| 组合计算 | `investment_os/portfolio/calculator.py` | 平均成本法、现金、未实现/已实现盈亏、过期识别 | `repository` |
+| 绩效 | `investment_os/portfolio/performance.py` | TWR、最大回撤 | 纯函数 |
+| 行情 | `investment_os/data/service.py` + `data/providers/` | 刷新编排、AKShare / 离线 Provider、回退 | `akshare`、`requests` |
+| 监控 | `investment_os/monitoring/rules.py` | 集中度、单日波动、过期、回撤复核规则与指纹去重 | `calculator` |
+| AI | `investment_os/ai/service.py` | 事件判定、调用、独立复核、费用预算、模拟隔离 | `requests` |
+| 种子 | `investment_os/seed.py` | 三只持仓 + 359.70 元现金的真实截图基线 | `repository` |
+| CLI | `investment_os/cli.py` | `init` / `refresh` / `scan-risks` / `backup` / `export` | 上述全部 |
+| Streamlit 界面 | `investment_os/ui/app.py`（入口 `app.py`） | 中文看板五页 | `streamlit`、`pandas`、`plotly` |
+| 桌面只读接口 | `investment_os/api/desktop.py` | 真实账本 → 前端契约；演示报价过滤 | `fastapi` |
+| 桌面桥启动器 | `investment_os/api/__main__.py` | 回环绑定、随机口令、`--health` 冒烟、父进程看门狗 | `uvicorn` |
+| v3 前端 | `frontend/src/` | React + TS + Tailwind 研究工作台；自研 hash 路由 | React 18、Vite、Tailwind |
+| 前端数据缝 | `frontend/src/api/` | `client.ts` 决定用 fixture 还是真实桥；页面只调 `api` | — |
+| 桌面外壳 | `desktop/src-tauri/` | Tauri 2 开窗、单实例、拉起/回收 Sidecar、写日志 | Rust / Tauri 2 |
+| 启动器 | `launcher/InvestmentOSLauncher` | 旧版桌面双击启动脚本 | shell |
+
+## 4. 三种界面并行（名字相近，用途不同——不要互相覆盖）
+
+⚠️ **先看这张表，能省掉大部分困惑**：桌面上那个 `Investment OS 录入台.app`（4 KB 脚本）**不是软件本体**，
+它只是打开旧版网页；真正的软件在「应用程序」里。
+
+| 形态 | 在哪 | 能做什么 | 数据来源 | 状态 |
+|---|---|---|---|---|
+| **A. 桌面软件（真软件）** | `/Applications/Investment OS.app` | 看：研究台（持仓/观察池/事件/复盘）。**只读**，不能改账本 | 正式账本（只读服务） | 可用，Gate 1 |
+| **B. 录入台（旧版网页）** | 桌面 `Investment OS 录入台.app` | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） | 可用 |
+| C. v3 高保真原型 | 双击根目录 `Investment OS v3 高保真原型.html` → `frontend/dist/index.html` | 看：界面设计评审用 | 设计 fixture（全部 `is_demo: true`） | 可用，**未连真实库** |
+
+一句话：**要看数字，双击「应用程序」里的 Investment OS；要录流水，双击桌面上的「Investment OS 录入台」。**
+两个都读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
+
+`/Applications/Investment OS.app` 是 Tauri 2 原生外壳 + 冻结的 Python 只读服务（`investment-os` 8.8 MB
++ `investment-os-bridge` 16 MB），可整体拷走；它的构建与边界见 [`desktop/README.md`](desktop/README.md)。
+
+## 5. 运行方式
+
+### 5.0 日常怎么用（非技术路径）
+
+- **看数字** → 双击「应用程序」里的 **Investment OS**（或启动台搜索）。
+  首次打开如果 macOS 问是否允许访问桌面/文件夹，点允许。
+- **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击桌面上的 **Investment OS 录入台**。
+  它会启动本地网页服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机）。
+  如果弹出一个说明权限的提示框，点提示里写的路径去系统设置授权后重试。
+- 项目外的 `InvestmentOS_backups` 是可回滚备份，**不要删**。
+
+### 5.1 Streamlit 版（录入台；开发时手动跑）
 
 ```bash
-cd /Users/c0437/Documents/ChatGPT/投资
+cd "/Users/c0437/Desktop/Investment OS"
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m investment_os.cli init
-python -m streamlit run app.py
+./.venv/bin/python -m pip install -r requirements.txt
+./.venv/bin/python -m investment_os.cli init
+./.venv/bin/python -m streamlit run app.py
 ```
 
 浏览器通常自动打开 `http://localhost:8501`。
 
-无需网络的演示刷新：
+无需网络的演示刷新与风险扫描：
 
 ```bash
-python -m investment_os.cli refresh --offline
-python -m investment_os.cli scan-risks
+./.venv/bin/python -m investment_os.cli refresh --offline
+./.venv/bin/python -m investment_os.cli scan-risks
 ```
 
-真实公开日线 PoC：
+真实公开日线（会访问外部数据源）：
 
 ```bash
-python -m investment_os.cli refresh
+./.venv/bin/python -m investment_os.cli refresh
 ```
 
-每日收盘后的 macOS `launchd` 或 `cron` 可以调用同一条刷新命令；MVP 不主动修改用户系统计划任务。
+### 5.2 v3 前端原型
 
-## AI（可选）
+```bash
+cd frontend
+npm run dev       # 本地开发 http://127.0.0.1:5173
+npm run build     # 产出 dist/index.html（单文件，可 file:// 双击）
+npm run capture   # 截图到 ../artifacts/design-review/
+```
+
+> 构建脚本末尾会把 JS/CSS **内联进单个 HTML**（`scripts/inline-build.mjs`）。这是为了 `file://` 双击能开；
+> 浏览器拒绝从 `file://` 加载外部 ES module，不内联就白屏。**不要复制第二份 dist。**
+
+### 5.3 macOS 桌面版（Gate 1；已安装）
+
+前置：Xcode 命令行工具、Node、Python 3.11+（Rust 由脚本处理）。
+
+```bash
+python3 -m venv .venv-desktop
+./.venv-desktop/bin/pip install -r requirements-desktop.txt
+bash desktop/scripts/build-app.sh
+```
+
+构建产物在 `desktop/src-tauri/target/release/bundle/{macos,dmg}/`；
+**已安装的那一份在 `/Applications/Investment OS.app`**（用 `ditto` 复制，签名与字节均已校验一致）。
+重装覆盖 / 卸载方式见 [`desktop/README.md`](desktop/README.md)。
+
+### 5.4 数据、备份、恢复
+
+```bash
+./.venv/bin/python -m investment_os.cli backup     # → $APP_DATA_DIR/backups/
+./.venv/bin/python -m investment_os.cli export     # → $APP_DATA_DIR/exports/*.zip（全表 CSV）
+```
+
+设置页也可一键备份、下载导出包、上传 `.db` 恢复（恢复前自动生成 `pre-restore-*.db` 并校验 `schema_meta`）。
+
+### 5.5 正式账本放在哪（只有一份）
+
+按 `design-brief-desktop/07 §1`，**正式账本不在项目目录里**：
+
+```
+~/Library/Application Support/com.investmentos.desktop/
+├── data/investment_os.db     ← 唯一正式账本（录入台可写，桌面软件只读）
+├── backups/                  ← CLI 与设置页的备份 / 导出
+└── logs/                     ← bridge.log（桌面软件）
+                               streamlit.log（录入台，超过 5 MB 自动轮转一次）
+```
+
+所有读写方都解析到**同一个路径字符串**（`config.py: APP_DATA_DIR`），因此共用同一个 `-wal` 文件。
+**不要**用符号链接把别处的路径指过来——SQLite 的 `-wal`/`-shm` 按路径字符串命名，
+两个不同路径打开同一个库会产生两个 WAL，可能损坏数据。
+两个环境变量可覆盖：`INVESTMENT_OS_DATA_DIR`（整棵树）、`INVESTMENT_OS_DB`（仅账本文件）。
+
+项目目录里的 `data/` 现在**只**放随程序发布的只读素材 `data/fixtures/`。
+迁移过程、取证与回滚命令见 [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
+
+## 6. 依赖
+
+| 文件 | 用途 | 内容 |
+|---|---|---|
+| `requirements.txt` | Streamlit 运行 + 测试 | streamlit、pandas、plotly、python-dotenv、requests、akshare、pytest |
+| `pyproject.toml` | 打包与 pytest 配置（`testpaths=["tests"]`、`pythonpath=["."]`） | 同上，`dev` extra 含 pytest |
+| `requirements-desktop.txt` | **桌面桥专用**，刻意与主环境分离 | fastapi、uvicorn（运行时）+ pyinstaller（仅构建） |
+| `frontend/package.json` | v3 前端 | react 18、lucide-react、clsx；dev: vite、tailwind、typescript、@playwright/test |
+| `desktop/package.json` | 桌面壳 | @tauri-apps/cli |
+
+**新增依赖前必须记录**：目的、成本、替代方案。Tauri 2 / PyInstaller / FastAPI / SQLite 的组合够用时，
+不引入 Redis、Postgres、Celery、Docker、云函数。
+
+## 7. AI（可选）
 
 复制 `.env.example` 为 `.env`，按供应商当前官方配置填写：
 
 ```dotenv
 AI_API_KEY=...
-AI_BASE_URL=...
-AI_MODEL=...
+AI_BASE_URL=https://api.deepseek.com
+AI_MODEL=
 AI_MONTHLY_BUDGET_CNY=50
 AI_INPUT_CNY_PER_MILLION_TOKENS=...
 AI_OUTPUT_CNY_PER_MILLION_TOKENS=...
 ```
 
-模型名和价格没有硬编码。没有密钥时真实调用按钮禁用，核心账本与监控照常工作。设置页提供模拟链路；模拟记录带 `is_simulated=1`，不作为正式事实。
+模型名与价格**没有硬编码**。没有密钥时真实调用按钮禁用，核心账本与监控照常工作。
+模拟记录带 `is_simulated=1`，不作为正式事实。
 
-## 会计与数据口径
+## 8. 会计与数据口径
 
 - 本位币为 CNY。当前真实核算只覆盖 CNY；未来直接持有港股时必须先实现带日期与来源的汇率。
 - A 股上市跨境 ETF 按人民币价格记账。
 - 买入成本包含手续费与税费；卖出使用移动平均成本法，手续费与税费冲减卖出所得；分红计入已实现损益。
-- 外部入金/出金和内部转账只改变资本/现金，不计入证券已实现盈亏。完整净值历史的 TWR 使用“资金流发生于期末估值前”的日频约定。
+- 外部入金/出金和内部转账只改变资本/现金，不计入证券已实现盈亏。完整净值历史的 TWR 使用「资金流发生于期末估值前」的日频约定。
 - 初始快照平均成本由 `截图市值 - 截图浮动盈亏` 推导；这不是一笔虚构交易，也不代表经券商流水核验的完整成本。
 - 未提供完整历史净值和外部资金流时，不展示总账户收益率或最大回撤。
 - 暂不支持送转、拆分、ETF 份额变化和港币换汇自动核算；发生这类事件时应先停止自动收益解释并人工对账。
 - AKShare 官方声明数据仅供研究参考，且部分接口可能因不可控因素移除。系统保留最后有效值并标明日期/来源，不称为实时行情。
 
-完整字段与恢复说明见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
+完整字段与恢复说明见 [`docs/OPERATIONS.md`](docs/OPERATIONS.md)。
 
-## 测试
+## 9. 测试与质量门
 
 ```bash
-source .venv/bin/activate
-pytest -q
-python -m compileall -q investment_os tests
+./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp   # 32 passed, 1 skipped
+./.venv/bin/python -m compileall -q investment_os tests
+cd frontend && npm run typecheck && npm run build && npm run capture
+cd frontend && npm run test                                 # 14 passed（无需新增依赖）
 ```
 
-测试覆盖账本现金/成本/盈亏、转账、TWR、最大回撤、CSV/公告去重、过期行情、AI 零调用与模拟隔离、种子快照精确性和敏感文件忽略规则。
+- Python 测试：账本现金/成本/盈亏、转账、TWR、最大回撤、CSV/公告去重、过期行情、AI 零调用与模拟隔离、
+  种子快照精确性、备份/恢复、20 日波动仿真、Streamlit 五页烟测、敏感文件忽略规则，
+  以及 **`tests/test_demo_quote_guard.py`**——钉死"演示价不得进估值"（含承重证明：不做过滤时市值确实会被改掉）。
+- 前端测试：`npm run test` 用 **Node 内置 test runner + 原生类型剥离**跑 `frontend/tests/*.test.ts`，
+  零新增依赖，不进入生产类型检查范围（`tsconfig.json` 的 `include` 只有 `src`）。
+  覆盖"未知值绝不变成 0"、金额/百分比/时间格式与四舍五入边界。
+- 桌面：`desktop/scripts/verify-app.sh` 与 `frontend/scripts/verify-desktop-live.mjs` 端到端断言
+  （真实账本已连接、演示价未使用、失败时显示重连而非回落演示）。
+- 冻结服务自检（等价于"发布版能不能读正式账本"）：
+  `"/Applications/Investment OS.app/Contents/MacOS/investment-os-bridge" --health --db "$HOME/Library/Application Support/com.investmentos.desktop/data/investment_os.db"`
+- **当前基线（2026-10-13 实跑）：Python 32 passed / 1 skipped；前端 14 passed。** 质量门细节见 `AGENTS.md`。
 
-## 费用
+> ⚠️ 沙箱环境直接跑 `pytest -q` 会因拒绝在 `/private/var/folders/...` 建临时目录而报 12 个
+> `PermissionError`（看起来像 5 passed / 12 errors）。**不是代码回归**，加 `--basetemp=./.pytest-tmp` 即可。
 
-本地 Streamlit + SQLite + 免费研究数据接口的现金运行费用为 0 元/月。AI 与未来商业数据费用取决于用户自行选择的供应商；系统默认不启用，月度预算上限默认 50 元。免费公开接口不提供稳定性或交易级 SLA。
+## 10. 桌面版说明
+
+macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面）的设计、安全边界、
+构建方式、数据/日志/备份位置、卸载方式与已知边界，全部见 [`desktop/README.md`](desktop/README.md)。
+
+当前机器上的实际部署：
+
+- **已安装**：`/Applications/Investment OS.app`（`ditto` 复制，`investment-os` 与 `investment-os-bridge`
+  与构建产物逐一哈希比对一致）。
+- **桌面录入台**：`~/Desktop/Investment OS 录入台.app` —— 它的可执行文件是
+  [`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本）。
+  **仓库里的这份是唯一源**；改动后需复制进 `.app` 并 `codesign --force --sign -` 重新临时签名。
+  它负责：定位项目、自检 Python 能跑、检查正式账本存在、占用端口检查、日志轮转、
+  显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 启动并打开浏览器。
+
+## 11. 已知风险与未解决问题
+
+> 详细审计见 [`docs/V3_00_BASELINE.md`](docs/V3_00_BASELINE.md)、
+> [`docs/DESKTOP_00_CURRENT_AUDIT.md`](docs/DESKTOP_00_CURRENT_AUDIT.md)、
+> [`docs/DESKTOP_01_GATE1_REPORT.md`](docs/DESKTOP_01_GATE1_REPORT.md)、
+> [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
+> 活动问题清单维护在 [`CURRENT_TASK.md`](CURRENT_TASK.md) 的「遗留问题」一节。
+
+- **R-1 演示价污染（已缓解，根源未除）**：正式账本 `quotes_daily` 里此刻就有 **8 条
+  `offline_demo_fixture` 报价**，且与真实 AKShare 报价**落在同一个交易日**（600519 演示价 1550 vs 真实价 1263）。
+  读取边界已按 `source` 字符串过滤（`storage/quote_quality.py`），并有回归测试钉住；
+  但表本身仍无 `is_demo` 字段，一旦有新的 Provider 命名绕过三个关键词即会失效。**建议下一轮单独任务处理。**
+- **R-5 刷新计数口径**：`job_runs.rows_written` 是「处理标的数」，不是「价格变化数」；界面显示「未测量」而非假数字。
+- **只读服务在存储层其实会写一次**：`Repository.__init__` 会执行 `CREATE TABLE IF NOT EXISTS` 与
+  `INSERT OR REPLACE schema_meta`，因此桌面软件启动时会向正式账本写入（幂等）。对外只暴露查询接口，
+  但"只读"是接口层面的，不是文件层面的。若要求严格只读，需单独改造。
+- **桌面权限（TCC）**：录入台需要读取项目目录（在「桌面」下），macOS 对新启动的 App 会要求
+  「桌面文件夹」访问授权。启动器已内置自检，被拒时弹出可执行的提示，而不再是一个看不懂的 Python 崩溃。
+- ~~账本已分叉为三份~~ **已解决**：三份内容其实逐行相同（哈希不同是 SQLite 文件布局所致），
+  现已单一化到 `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`。
+  开发用的 `...desktop-dev` 保留为隔离测试库（刻意不是副本）。
+- ~~残留孤儿进程~~ **已清理**：占用 8501 端口、绑定 `*:8501`（暴露到局域网）的 10-09 遗留 Streamlit 进程已终止；
+  新的录入台启动器显式绑定 `127.0.0.1`。
+- ~~日志无上限~~ **已处理**：录入台日志迁到 `$APP_DATA_DIR/logs/streamlit.log`，超过 5 MB 自动轮转一次
+  （保留一份 `.1`）。项目内的 18 MB 旧日志已移出到迁移备份目录。
+
+## 12. 费用
+
+本地 Streamlit + SQLite + 免费研究数据接口的现金运行费用为 0 元/月。AI 与未来商业数据费用取决于用户自行选择的供应商；
+系统默认不启用，月度预算上限默认 50 元。免费公开接口不提供稳定性或交易级 SLA。

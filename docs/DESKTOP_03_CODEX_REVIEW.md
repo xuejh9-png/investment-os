@@ -1,11 +1,14 @@
 # DESKTOP_03_CODEX_REVIEW.md — 独立审查请求
 
 - **提出日期**：2026-10-13
-- **审查对象**：commit `d4821b5` → `a3487a9`（3 个提交）
+- **审查对象**：基线 `d4821b5` 起至审查时的 `HEAD`（本次为 6 个提交）
 - **审查人**：Codex（独立方）
 - **提出人**：阿布（WorkBuddy）；需求方与负责人：项目所有者
 - **一句话**：请**带着怀疑**审这三件事——账本位置搬家、假价格护栏、桌面入口收敛。
   其中第 2 项和第 3 项直接关系钱和用户可用性。
+
+> **范围以命令为准**：本文所有对提交范围的描述都以 `git diff d4821b5..HEAD` 为最终依据。
+> `artifacts/codex-review/` 本身是审查包，不参与审查（patch 里已排除）。
 
 ---
 
@@ -21,7 +24,7 @@
 你在这个仓库里做一次独立代码审查。不要修改任何文件，只输出审查结论。
 
 仓库：/Users/c0437/Desktop/Investment OS
-审查范围：commit d4821b5 到 0184d87（共 5 个提交）
+审查范围：`git diff d4821b5..HEAD`（基线与范围以这条命令为准，不要写死某个 commit 号）
 
 先读这三个文件：
 1. docs/DESKTOP_03_CODEX_REVIEW.md — 审查请求，以及需要你回答的 Q1–Q7
@@ -52,13 +55,13 @@
 
 | 文件 | 内容 |
 |---|---|
-| `artifacts/codex-review/changes.patch` | 完整 patch（`git diff d4821b5..a3487a9`，1689 行） |
-| `artifacts/codex-review/file-list.txt` | 变更文件清单 + 三个提交 |
+| `artifacts/codex-review/changes.patch` | 完整 diff：`git diff d4821b5..HEAD -- . ':(exclude)artifacts/codex-review'`（2122 行）。排除审查包自身，避免 diff 里嵌套旧版 patch |
+| `artifacts/codex-review/file-list.txt` | 变更文件清单 + 全部提交（生成时刻的 HEAD 记录在文件头） |
 | `artifacts/codex-review/evidence.txt` | 实测证据（测试、类型检查、服务自检、账本指纹） |
 
 ```bash
 # 复现（在项目根目录）
-git diff d4821b5..a3487a9
+git diff d4821b5..HEAD
 ./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp   # 期望 32 passed, 1 skipped
 cd frontend && npm run test                                # 期望 14 passed
 cd frontend && npm run typecheck                           # 期望 0 错误
@@ -174,8 +177,8 @@ cd frontend && npm run typecheck                           # 期望 0 错误
 
 ### Q7. 提交粒度与信息是否合理？🟡
 
-3 个提交按 `docs` / `feat(ledger)` / `test` 切分。文档提交里同时包含了"迁移后的事实"
-（即它描述的是最终状态，而不是那一步的中间状态）。
+3 个提交按 `docs` / `feat(ledger)` / `test` 切分，后续又追加了入口收敛与审查包提交（共 6 个）。
+文档提交里同时包含了"迁移后的事实"（即它描述的是最终状态，而不是那一步的中间状态）。
 **请判断**：这样切分是否反而妨害了回滚粒度？（若要回滚账本迁移，文档不会跟着回滚。）
 
 ---

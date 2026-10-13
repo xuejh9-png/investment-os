@@ -1,36 +1,47 @@
 # 本次审查的变更文件清单
-# 基线 commit: d4821b5
-# 目标 commit: a3487a9
+# 基线 commit : d4821b5
+# 生成时 HEAD: cd84997（本次提交的内容也已包含在 changes.patch 里）
+# 若你看到的 HEAD 比它更新，请以这条命令为准：git diff d4821b5..HEAD
+# changes.patch 刻意排除 artifacts/codex-review/ 自身，避免 diff 里嵌套旧版 patch。
 
 ## 逐次提交
+cd84997 docs(review): 把可直接复制给 Codex 的提示词写进审查请求书
+0184d87 docs(review): 提交 Codex 独立审查包
+c673010 chore(desktop): 收敛用户可见入口，只保留一个软件
 a3487a9 test: 钉住演示价护栏，并补前端纯函数测试
 37d97f9 feat(ledger): 正式账本单一化到 Application Support（Gate 2）
 21f343d docs(governance): 建立 AI 开发约束、统一任务记录与 Gate 2 迁移记录
+（外加本次：审查包与提示词的文档修订）
 
 ## 变更文件（含新增/修改/删除）
- AGENTS.md                                 | 185 ++++++++++++++++++
- CURRENT_TASK.md                           | 313 ++++++++++++++++++++++++++++++
- README.md                                 | 301 ++++++++++++++++++++++------
- desktop/README.md                         |  31 ++-
- docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md | 123 ++++++++++++
- frontend/package.json                     |   1 +
- frontend/tests/format.test.ts             | 126 ++++++++++++
- investment_os/api/__main__.py             |   5 +
- investment_os/api/desktop.py              |  22 +--
- investment_os/cli.py                      |   4 +-
- investment_os/config.py                   |  21 +-
- investment_os/storage/quote_quality.py    |  42 ++++
- investment_os/ui/app.py                   |   6 +-
- launcher/InvestmentOSLauncher             |  84 ++++++--
- tests/test_demo_quote_guard.py            | 140 +++++++++++++
- 15 files changed, 1307 insertions(+), 97 deletions(-)
+ AGENTS.md                                          | 196 ++++++++++
+ CURRENT_TASK.md                                    | 416 +++++++++++++++++++++
+ ...7\235\347\234\237\345\216\237\345\236\213.html" |  70 ----
+ README.md                                          | 312 +++++++++++++---
+ desktop/README.md                                  |  33 +-
+ docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md          | 123 ++++++
+ docs/DESKTOP_03_CODEX_REVIEW.md                    | 205 ++++++++++
+ frontend/package.json                              |   1 +
+ frontend/tests/format.test.ts                      | 126 +++++++
+ investment_os/api/__main__.py                      |   5 +
+ investment_os/api/desktop.py                       |  22 +-
+ investment_os/cli.py                               |   4 +-
+ investment_os/config.py                            |  21 +-
+ investment_os/storage/quote_quality.py             |  42 +++
+ investment_os/ui/app.py                            |   6 +-
+ launcher/InvestmentOSLauncher                      |  84 ++++-
+ ...00\345\275\225\345\205\245\345\217\260.command" |  14 +
+ tests/test_demo_quote_guard.py                     | 140 +++++++
+ 18 files changed, 1652 insertions(+), 168 deletions(-)
 
 ## 文件状态明细
 A	AGENTS.md
 A	CURRENT_TASK.md
+D	"Investment OS v3 \351\253\230\344\277\235\347\234\237\345\216\237\345\236\213.html"
 M	README.md
 M	desktop/README.md
 A	docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md
+A	docs/DESKTOP_03_CODEX_REVIEW.md
 M	frontend/package.json
 A	frontend/tests/format.test.ts
 M	investment_os/api/__main__.py
@@ -40,4 +51,5 @@ M	investment_os/config.py
 A	investment_os/storage/quote_quality.py
 M	investment_os/ui/app.py
 M	launcher/InvestmentOSLauncher
+A	"launcher/\346\211\223\345\274\200\345\275\225\345\205\245\345\217\260.command"
 A	tests/test_demo_quote_guard.py

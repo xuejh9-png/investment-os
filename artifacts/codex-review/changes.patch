@@ -1,9 +1,9 @@
 diff --git a/AGENTS.md b/AGENTS.md
 new file mode 100644
-index 0000000..ebbd099
+index 0000000..909175d
 --- /dev/null
 +++ b/AGENTS.md
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,196 @@
 +# AGENTS.md — AI 开发约束
 +
 +本文件是**任何 AI（WorkBuddy / DeepSeek / Codex 等）在本仓库动手前必须先读的约束**。
@@ -137,6 +137,12 @@ index 0000000..ebbd099
 +    两个不同路径打开同一个库会产生两个 WAL 文件，可能损坏数据。
 +    `.../com.investmentos.desktop-dev/` 是**开发端到端测试用的隔离库**，刻意独立，不要合并、也不要让它指向正式库。
 +12. **不得删除或清理 `~/Desktop/InvestmentOS_backups/`**：那是可回滚备份。
++13. **用户可见的启动入口只允许一个**：`/Applications/Investment OS.app`。
++    录入通道（`launcher/打开录入台.command` / `InvestmentOSLauncher`）必须保持"不做图标、不打包 .app"。
++    **不得再新建任何看起来像"软件本体"的桌面入口/`.app`/根目录入口页** ——
++    历史上正是"两个同名入口"让负责人以为版本乱了（见 `CURRENT_TASK.md` L-13）。
++14. **不得删除 `frontend/`**：它不是"又一个网页版"，而是 `/Applications/Investment OS.app` 界面的源码
++    （`tauri.conf.json` 的 `frontendDist` 指向 `frontend/dist`）。删了就无法重建软件界面。
 +
 +## 8. 汇报要求
 +
@@ -168,6 +174,11 @@ index 0000000..ebbd099
 +
 +审查时提供给 Codex：`CURRENT_TASK.md` 任务块 + `git diff` + 实跑证据 + 明确的待质疑问题。
 +
++> **待审项**：当前有一份已备好的独立审查请求 ——
++> [`docs/DESKTOP_03_CODEX_REVIEW.md`](docs/DESKTOP_03_CODEX_REVIEW.md)
++> （含 Q1–Q7 与"直接复制给 Codex 的提示词"，配套 diff 在 `artifacts/codex-review/`）。
++> 在你动手改 `config.py`、`storage/`、`api/` 或 `launcher/` 之前，先确认它的结论。
++
 +---
 +
 +## 附：常用命令
@@ -191,10 +202,10 @@ index 0000000..ebbd099
 +```
 diff --git a/CURRENT_TASK.md b/CURRENT_TASK.md
 new file mode 100644
-index 0000000..04d0040
+index 0000000..620f6d1
 --- /dev/null
 +++ b/CURRENT_TASK.md
-@@ -0,0 +1,313 @@
+@@ -0,0 +1,416 @@
 +# CURRENT_TASK.md — 统一任务记录
 +
 +一个任务一块。**同时只允许一个任务处于「进行中」**，历史任务移到文件末尾「已完成任务」。
@@ -220,9 +231,119 @@ index 0000000..04d0040
 +
 +# 当前任务
 +
-+## T-2026-10-13-02 账本单一化 + 桌面软件就位 + 补护栏测试（Gate 2）
++## T-2026-10-13-03 只留一个软件入口 + 同步仓库 + 备好 Codex 审查文件
 +
-+- **状态**：待验收（授权范围内已全部执行）
++- **状态**：待验收
++- **负责人**：你（2026-10-13 指令：「把网页版给我删除干净，然后同步 git 仓库，
++  然后把我之前要求的方便给 codex 审查的文件都做好」）
++- **执行**：阿布（WorkBuddy）
++- **创建日期**：2026-10-13
++- **优先级**：高
++
++### 任务目标
++
++① 让"用户可见的软件入口"只剩一个，消除同名混淆；② 让本地仓库与磁盘现状完全一致；
++③ 产出可直接交给 Codex 做独立审查的文件包。
++
++### 业务背景
++
++- 桌面上曾同时存在两个叫 "Investment OS" 的东西（真软件从未安装，能点到的只是打开旧网页的脚本），
++  导致负责人判定"版本乱了"。**根因是入口层级，不是代码版本。**
++- 仓库**没有远程地址**，机器上**没有 `gh`**，因此"同步"只能同步到本地。
++- `frontend/` 是软件界面的源码（`tauri.conf.json: frontendDist` 指向 `frontend/dist`），
++  **不是**第二个网页版，不能删。
++
++### 决策记录（负责人当场选定）
++
++1. 旧网页版：**删可见入口，保留隐藏录入通道**。
++   原因：它是唯一可写入口（录流水 / 导入 CSV / 刷新行情 / 备份恢复），真软件是只读的。
++2. git：**只做本地提交**。不建远程、不推送。
++
++### 修改范围
++
++- 移出（先备份到 `~/Desktop/InvestmentOS_backups/20261013-remove-web-entries/`）：
++  桌面 `Investment OS 录入台.app`、根目录 `Investment OS v3 高保真原型.html`
++- 新增：`launcher/打开录入台.command`、`docs/DESKTOP_03_CODEX_REVIEW.md`、
++  `artifacts/codex-review/`（patch + 证据）
++- 修改：`README.md`、`AGENTS.md`、`desktop/README.md`、`CURRENT_TASK.md`
++- **不改**：`app.py`、`investment_os/ui/`、`frontend/`、任何业务逻辑与测试
++
++### 不允许修改的内容
++
++- 旧网页版的**代码**（只清入口，不删代码）
++- `frontend/` 任何文件（软件界面源码）
++- 会计口径、schema、既有测试断言
++- Git 历史（只追加本地提交）
++
++### 验收标准
++
++1. 桌面只剩 `Investment OS`（项目文件夹）与 `InvestmentOS_backups`；**没有任何 `.app`**。
++2. 用户可见启动入口只有 `/Applications/Investment OS.app` 一个。
++3. 项目根目录**不再有任何 `.html` 入口页**。
++4. 录入通道仍可用：双击 `launcher/打开录入台.command` → 服务起来 → `HTTP 200` → 只绑 `127.0.0.1`。
++5. 结束时**没有**网页服务在跑（8501 无监听），避免"删了却还在运行"的错觉。
++6. `git status` 工作区干净；本轮改动全部进入本地提交；**无远程、未推送**。
++7. Codex 审查包包含：审查范围、复现命令、实测证据、**明确的待质疑问题清单**、完整 patch。
++8. Python 测试保持 `32 passed, 1 skipped`；前端保持 `14 passed`。
++
++### 影响范围声明
++
++- 数据影响：无（未触碰账本；仅停止了一个本机服务）。
++- 对外影响：桌面图标消失；根目录入口页消失；README 的"三种界面"表述改为"一个软件 + 一条隐藏通道"。
++- 回归面：`tests/test_ui_smoke.py` 仍覆盖旧网页版五页（代码未删，测试必须继续通过）。
++- 回滚方式：把备份目录里两项拷回原位（`.app` 拷回桌面、html 拷回项目根），无需改代码。
++
++### 测试要求
++
++| 项 | 命令 | 期望 |
++|---|---|---|
++| Python 回归 | `./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp` | 32 passed, 1 skipped |
++| 前端纯函数 | `cd frontend && npm run test` | 14 passed |
++| 前端类型门 | `cd frontend && npm run typecheck` | 0 错误 |
++| 录入通道 | 双击 `launcher/打开录入台.command`，同一次调用内 `curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8501/_stcore/health` | `200` |
++| 绑定范围 | `lsof -nP -iTCP:8501 -sTCP:LISTEN` | 仅 `127.0.0.1` |
++| 可见入口 | `ls ~/Desktop`、`ls -d /Applications/Investment\ OS.app` | 桌面无 `.app`；只有一个软件 |
++| 仓库状态 | `git status --short` | 干净（仅负责人自有图标文件未跟踪） |
++
++### 实际完成情况
++
++- **入口清理**：桌面 `.app` 与根目录原型页已移出到备份目录（**移动，未删除**）。
++- **隐藏通道**：新增 `launcher/打开录入台.command`；实测启动后 `HTTP 200`、仅绑 `127.0.0.1:8501`。
++  用完已把服务停掉，8501 无监听。
++- **可见面最终状态**：桌面 = `Investment OS` + `InvestmentOS_backups`；应用程序 = `Investment OS.app`。
++- **文档**：README §4 由"三种界面并行"改写为"只有一个软件，加一条隐藏的录入通道"；
++  新增 `AGENTS.md` 红线 13/14（不得再造可见入口、不得删 `frontend/`）。
++- **仓库**：本轮改动已全部本地提交；无远程地址，未推送（依负责人选择）。
++- **实跑证据**：Python `32 passed, 1 skipped`；前端 `14 passed`；`typecheck` 0 错；
++  录入通道 `HTTP 200` + `127.0.0.1:8501` 监听（同一次调用内验证）。
++- **Codex 审查包**：`docs/DESKTOP_03_CODEX_REVIEW.md` + `artifacts/codex-review/`
++  （`changes.patch`、`evidence.txt`、`file-list.txt`）。
++
++### 遗留问题
++
++（承接 T-2026-10-13-02 的池子，仅列出变化与新增）
++
++| # | 问题 | 状态 |
++|---|---|---|
++| L-1 | 演示价污染根源（`quotes_daily` 无 `is_demo` 字段） | 仍开放，**下一轮单独任务** |
++| L-3 | `job_runs.rows_written` 口径 | 仍开放 |
++| L-7 | 未做 Apple 签名/公证 | 仍开放（另行决策） |
++| L-9 | 「只读服务」在存储层会写一次（`Repository.__init__` 建表 + 写 `schema_meta`） | 仍开放 |
++| L-10 | ~~录入台双击受 TCC 限制~~ | ✅ 随桌面 `.app` 一起消失（改终端通道，天然继承终端权限） |
++| L-11 | ~~无安装脚本~~ | 部分：安装了但仍是手工 `ditto`；建议加 `desktop/scripts/install-app.sh` |
++| L-12 | 未做开机自启 / 后台常驻 / 定时刷新（Gate 3） | 仍开放 |
++| **L-13** | ~~两个同名用户可见入口导致"版本乱了"~~ | ✅ 已解决：只剩一个软件入口（红线 13 固化） |
++| **L-14** | 负责人自有文件 `Y标志图标.png`（项目根，1.1 MB）无任何代码引用 | 开放：**未跟踪、未提交、未删除**，等负责人确认是留是删 |
++| **L-15** | `artifacts/design-review/*.png`（30 张 v3 原型截图）仍在库中 | 开放：属设计评审证据，v3 原型入口页已移除，是否保留待定 |
++| **L-16** | 真软件仍**只读**，记账只能走隐藏通道 | 开放：建议下一轮把"录入"并入软件本体（Gate 3 范围） |
++
++---
++
++## 已完成任务
++
++### T-2026-10-13-02 账本单一化 + 桌面软件就位 + 补护栏测试（Gate 2）
++
++- **状态**：已完成（2026-10-13）
 +- **负责人**：你（2026-10-13 一次性授权「全部我都授权你去放手干」）
 +- **执行**：阿布（WorkBuddy）
 +- **创建日期**：2026-10-13
@@ -338,15 +459,6 @@ index 0000000..04d0040
 +
 +---
 +
-+## 已完成任务
-+
-+### T-2026-10-13-01 建立 AI 开发与质量验收机制（文档初始化）
-+
-+- **状态**：已完成（2026-10-13）
-+- **执行**：阿布
-+- **交付**：`README.md`（完善）、`AGENTS.md`（新建）、`CURRENT_TASK.md`（新建）。
-+- 原任务块保留在下方，其中「遗留问题池」已合并进 T-2026-10-13-02 并更新状态。
-+
 +### T-2026-10-13-01 建立 AI 开发与质量验收机制（文档初始化）
 +
 +- **状态**：已完成（2026-10-13）
@@ -354,6 +466,8 @@ index 0000000..04d0040
 +- **执行**：阿布（WorkBuddy）
 +- **创建日期**：2026-10-13
 +- **优先级**：高（阻塞后续所有改动）
++- **交付**：`README.md`（完善）、`AGENTS.md`（新建）、`CURRENT_TASK.md`（新建）。
++  原任务细节保留在下方，「遗留问题池」已合并进 T-2026-10-13-02 并更新状态。
 +
 +### 任务目标
 +
@@ -508,8 +622,84 @@ index 0000000..04d0040
 +- Gate 0 / Gate 1 的汇报在 [`docs/DESKTOP_00_GATE0_REPORT.md`](docs/DESKTOP_00_GATE0_REPORT.md)、
 +  [`docs/DESKTOP_01_GATE1_REPORT.md`](docs/DESKTOP_01_GATE1_REPORT.md)，
 +  v3 前端在 [`docs/V3_01_DESIGN_REVIEW.md`](docs/V3_01_DESIGN_REVIEW.md)。格式不同，保留原样，不迁移。
+diff --git "a/Investment OS v3 \351\253\230\344\277\235\347\234\237\345\216\237\345\236\213.html" "b/Investment OS v3 \351\253\230\344\277\235\347\234\237\345\216\237\345\236\213.html"
+deleted file mode 100644
+index b106314..0000000
+--- "a/Investment OS v3 \351\253\230\344\277\235\347\234\237\345\216\237\345\236\213.html"	
++++ /dev/null
+@@ -1,70 +0,0 @@
+-<!doctype html>
+-<html lang="zh-CN">
+-  <head>
+-    <meta charset="utf-8" />
+-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+-    <title>Investment OS v3 · 高保真原型（入口）</title>
+-    <!--
+-      这是 v3 高保真原型的唯一入口文件（放在项目根目录）。
+-      真身在 frontend/dist/index.html —— 由 frontend/ 构建生成，请勿手工复制第二份。
+-      改动请修改 frontend/src 后运行：cd frontend && npm run build
+-    -->
+-    <meta http-equiv="refresh" content="0; url=frontend/dist/index.html" />
+-    <style>
+-      :root { color-scheme: light dark; }
+-      body {
+-        margin: 0;
+-        min-height: 100vh;
+-        display: grid;
+-        place-items: center;
+-        background: #ffffff;
+-        color: #212631;
+-        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+-      }
+-      @media (prefers-color-scheme: dark) {
+-        body { background: #11141a; color: #e9ebef; }
+-        .card { background: #191d25 !important; border-color: #2b303c !important; }
+-        .muted { color: #b4bbc6 !important; }
+-        a { color: #abb9f4 !important; }
+-      }
+-      .card {
+-        max-width: 460px;
+-        padding: 26px 28px;
+-        border: 1px solid #e9ebef;
+-        border-radius: 12px;
+-        background: #fff;
+-      }
+-      h1 { margin: 0 0 6px; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+-      p { margin: 0 0 10px; }
+-      .muted { color: #515967; font-size: 13px; }
+-      a { color: #4355a7; font-weight: 600; }
+-      .tag {
+-        display: inline-block;
+-        margin-bottom: 10px;
+-        padding: 1px 7px;
+-        border-radius: 5px;
+-        background: #fff4ee;
+-        color: #b95c39;
+-        font-size: 11px;
+-        font-weight: 600;
+-      }
+-    </style>
+-  </head>
+-  <body>
+-    <div class="card">
+-      <span class="tag">设计演示 · 非真实数据</span>
+-      <h1>Investment OS v3 · 高保真前端原型</h1>
+-      <p class="muted">
+-        正在打开界面。如果浏览器没有自动跳转，请点击下面的链接。
+-      </p>
+-      <p><a href="frontend/dist/index.html">打开 Investment OS v3 高保真原型 →</a></p>
+-      <p class="muted">
+-        当前为 PR-1 / PR-2 交付物：五页可交互界面、深浅双主题、可折叠侧边栏、⌘K 全局搜索。
+-        界面内所有数值均为设计演示数据，未连接任何真实券商或数据库。
+-      </p>
+-    </div>
+-    <script>
+-      location.replace("frontend/dist/index.html");
+-    </script>
+-  </body>
+-</html>
 diff --git a/README.md b/README.md
-index a6212f0..9b7dc04 100644
+index a6212f0..9113739 100644
 --- a/README.md
 +++ b/README.md
 @@ -2,45 +2,65 @@
@@ -604,7 +794,7 @@ index a6212f0..9b7dc04 100644
  - 完整净值/外部资金流 CSV 导入，并按独立账户范围计算 TWR 与最大回撤；模板位于 `examples/nav_history.csv`。
  - CSV 导入、字段校验和 `external_id` 幂等去重；样例位于 `examples/transactions.csv`。
  - AKShare 日线 Provider、手动刷新、命令行刷新、抓取日志、过期识别及明确标记的离线回退。
-@@ -51,72 +71,245 @@ npm run capture   # 重新生成截图到 ../artifacts/design-review/
+@@ -51,72 +71,254 @@ npm run capture   # 重新生成截图到 ../artifacts/design-review/
  - 中文 Streamlit 看板：总览、持仓与收益、观察池与研究、事件与预警、设置与健康。
  - 全量 CSV ZIP 导出、SQLite 在线备份、验证后恢复。
  
@@ -624,47 +814,58 @@ index a6212f0..9b7dc04 100644
 +| AI | `investment_os/ai/service.py` | 事件判定、调用、独立复核、费用预算、模拟隔离 | `requests` |
 +| 种子 | `investment_os/seed.py` | 三只持仓 + 359.70 元现金的真实截图基线 | `repository` |
 +| CLI | `investment_os/cli.py` | `init` / `refresh` / `scan-risks` / `backup` / `export` | 上述全部 |
-+| Streamlit 界面 | `investment_os/ui/app.py`（入口 `app.py`） | 中文看板五页 | `streamlit`、`pandas`、`plotly` |
++| 录入台界面（隐藏通道） | `investment_os/ui/app.py`（入口 `app.py`） | 中文看板五页；**唯一可写入口** | `streamlit`、`pandas`、`plotly` |
 +| 桌面只读接口 | `investment_os/api/desktop.py` | 真实账本 → 前端契约；演示报价过滤 | `fastapi` |
 +| 桌面桥启动器 | `investment_os/api/__main__.py` | 回环绑定、随机口令、`--health` 冒烟、父进程看门狗 | `uvicorn` |
-+| v3 前端 | `frontend/src/` | React + TS + Tailwind 研究工作台；自研 hash 路由 | React 18、Vite、Tailwind |
++| v3 前端（真软件的界面） | `frontend/src/` | React + TS + Tailwind 研究工作台；自研 hash 路由 | React 18、Vite、Tailwind |
 +| 前端数据缝 | `frontend/src/api/` | `client.ts` 决定用 fixture 还是真实桥；页面只调 `api` | — |
 +| 桌面外壳 | `desktop/src-tauri/` | Tauri 2 开窗、单实例、拉起/回收 Sidecar、写日志 | Rust / Tauri 2 |
-+| 启动器 | `launcher/InvestmentOSLauncher` | 旧版桌面双击启动脚本 | shell |
++| 录入台启动器（隐藏通道） | `launcher/InvestmentOSLauncher` | 定位项目、自检、绑回环、日志轮转、启动录入台 | shell |
 +
-+## 4. 三种界面并行（名字相近，用途不同——不要互相覆盖）
++## 4. 只有一个软件，加一条隐藏的录入通道
 +
-+⚠️ **先看这张表，能省掉大部分困惑**：桌面上那个 `Investment OS 录入台.app`（4 KB 脚本）**不是软件本体**，
-+它只是打开旧版网页；真正的软件在「应用程序」里。
++**用户可见的入口只有一个**：`/Applications/Investment OS.app`（Tauri 2 原生外壳 +
++冻结的 Python 只读服务：`investment-os` 8.8 MB + `investment-os-bridge` 16 MB）。
++双击即开，只读——它不会改账本。
 +
-+| 形态 | 在哪 | 能做什么 | 数据来源 | 状态 |
-+|---|---|---|---|---|
-+| **A. 桌面软件（真软件）** | `/Applications/Investment OS.app` | 看：研究台（持仓/观察池/事件/复盘）。**只读**，不能改账本 | 正式账本（只读服务） | 可用，Gate 1 |
-+| **B. 录入台（旧版网页）** | 桌面 `Investment OS 录入台.app` | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） | 可用 |
-+| C. v3 高保真原型 | 双击根目录 `Investment OS v3 高保真原型.html` → `frontend/dist/index.html` | 看：界面设计评审用 | 设计 fixture（全部 `is_demo: true`） | 可用，**未连真实库** |
++但只读的软件没法记账，所以保留一条**不做成图标**的录入通道：
 +
-+一句话：**要看数字，双击「应用程序」里的 Investment OS；要录流水，双击桌面上的「Investment OS 录入台」。**
-+两个都读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
++| | 入口 | 能做什么 | 数据来源 |
++|---|---|---|---|
++| **软件（唯一可见入口）** | `/Applications/Investment OS.app` | 看：持仓 / 观察池 / 事件 / 复盘。**只读** | 正式账本（只读服务） |
++| 录入通道（隐藏） | 双击项目内 `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`） | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） |
 +
-+`/Applications/Investment OS.app` 是 Tauri 2 原生外壳 + 冻结的 Python 只读服务（`investment-os` 8.8 MB
-++ `investment-os-bridge` 16 MB），可整体拷走；它的构建与边界见 [`desktop/README.md`](desktop/README.md)。
++两者读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
++录入通道刻意**不做成桌面图标**：它会在终端里跑并自动打开浏览器，用完 `Ctrl-C` 关掉即可，
++不占用 Dock、也不和软件本体抢名字。
++
++> `frontend/` 里的 React 界面**不是**"又一个网页版"：它就是上面那个软件界面的源码，
++> 通过 `tauri.conf.json` 的 `frontendDist` 打包进 `.app`（见 [`desktop/README.md`](desktop/README.md)）。
++> 单独的 v3 高保真原型入口页已移除；需要单独预览界面时直接开 `frontend/dist/index.html`（设计演示数据）。
 +
 +## 5. 运行方式
 +
 +### 5.0 日常怎么用（非技术路径）
 +
-+- **看数字** → 双击「应用程序」里的 **Investment OS**（或启动台搜索）。
-+  首次打开如果 macOS 问是否允许访问桌面/文件夹，点允许。
-+- **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击桌面上的 **Investment OS 录入台**。
-+  它会启动本地网页服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机）。
-+  如果弹出一个说明权限的提示框，点提示里写的路径去系统设置授权后重试。
++- **看数字** → 双击「应用程序」里的 **Investment OS**（或启动台搜索）。这是唯一的软件。
++  首次打开如果 macOS 问权限，点允许。
++- **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击项目里的
++  `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
++  它会启动本地服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机），用完 `Ctrl-C` 结束。
++  这条通道**刻意不放桌面图标**，避免再出现第二个叫 "Investment OS" 的东西。
 +- 项目外的 `InvestmentOS_backups` 是可回滚备份，**不要删**。
 +
-+### 5.1 Streamlit 版（录入台；开发时手动跑）
++### 5.1 录入通道（内部叫 Streamlit 版；开发时手动跑）
++
++```bash
++cd "/Users/c0437/Desktop/Investment OS"
++./.venv/bin/python -m streamlit run app.py
++```
++
++浏览器通常自动打开 `http://localhost:8501`。首次搭建环境：
  
  ```bash
 -cd /Users/c0437/Documents/ChatGPT/投资
-+cd "/Users/c0437/Desktop/Investment OS"
  python3 -m venv .venv
 -source .venv/bin/activate
 -python -m pip install -r requirements.txt
@@ -672,68 +873,66 @@ index a6212f0..9b7dc04 100644
 -python -m streamlit run app.py
 +./.venv/bin/python -m pip install -r requirements.txt
 +./.venv/bin/python -m investment_os.cli init
-+./.venv/bin/python -m streamlit run app.py
  ```
  
- 浏览器通常自动打开 `http://localhost:8501`。
- 
--无需网络的演示刷新：
+-浏览器通常自动打开 `http://localhost:8501`。
 +无需网络的演示刷新与风险扫描：
 +
 +```bash
 +./.venv/bin/python -m investment_os.cli refresh --offline
 +./.venv/bin/python -m investment_os.cli scan-risks
 +```
-+
+ 
+-无需网络的演示刷新：
 +真实公开日线（会访问外部数据源）：
-+
-+```bash
-+./.venv/bin/python -m investment_os.cli refresh
-+```
-+
-+### 5.2 v3 前端原型
-+
-+```bash
-+cd frontend
-+npm run dev       # 本地开发 http://127.0.0.1:5173
-+npm run build     # 产出 dist/index.html（单文件，可 file:// 双击）
-+npm run capture   # 截图到 ../artifacts/design-review/
-+```
-+
-+> 构建脚本末尾会把 JS/CSS **内联进单个 HTML**（`scripts/inline-build.mjs`）。这是为了 `file://` 双击能开；
-+> 浏览器拒绝从 `file://` 加载外部 ES module，不内联就白屏。**不要复制第二份 dist。**
-+
-+### 5.3 macOS 桌面版（Gate 1；已安装）
-+
-+前置：Xcode 命令行工具、Node、Python 3.11+（Rust 由脚本处理）。
  
  ```bash
 -python -m investment_os.cli refresh --offline
 -python -m investment_os.cli scan-risks
-+python3 -m venv .venv-desktop
-+./.venv-desktop/bin/pip install -r requirements-desktop.txt
-+bash desktop/scripts/build-app.sh
++./.venv/bin/python -m investment_os.cli refresh
  ```
  
 -真实公开日线 PoC：
++### 5.2 界面源码（真软件的 React 界面）
+ 
+ ```bash
+-python -m investment_os.cli refresh
++cd frontend
++npm run dev       # 本地开发 http://127.0.0.1:5173
++npm run build     # 产出 dist/index.html（单文件，可 file:// 双击，也是打包进 .app 的界面）
++npm run capture   # 截图到 ../artifacts/design-review/
+ ```
+ 
+-每日收盘后的 macOS `launchd` 或 `cron` 可以调用同一条刷新命令；MVP 不主动修改用户系统计划任务。
++> 构建脚本末尾会把 JS/CSS **内联进单个 HTML**（`scripts/inline-build.mjs`）。这是为了 `file://` 双击能开；
++> 浏览器拒绝从 `file://` 加载外部 ES module，不内联就白屏。**不要复制第二份 dist。**
++
++### 5.3 macOS 桌面版（Gate 1；已安装）
+ 
+-## AI（可选）
++前置：Xcode 命令行工具、Node、Python 3.11+（Rust 由脚本处理）。
++
++```bash
++python3 -m venv .venv-desktop
++./.venv-desktop/bin/pip install -r requirements-desktop.txt
++bash desktop/scripts/build-app.sh
++```
++
 +构建产物在 `desktop/src-tauri/target/release/bundle/{macos,dmg}/`；
 +**已安装的那一份在 `/Applications/Investment OS.app`**（用 `ditto` 复制，签名与字节均已校验一致）。
 +重装覆盖 / 卸载方式见 [`desktop/README.md`](desktop/README.md)。
 +
 +### 5.4 数据、备份、恢复
- 
- ```bash
--python -m investment_os.cli refresh
++
++```bash
 +./.venv/bin/python -m investment_os.cli backup     # → $APP_DATA_DIR/backups/
 +./.venv/bin/python -m investment_os.cli export     # → $APP_DATA_DIR/exports/*.zip（全表 CSV）
- ```
- 
--每日收盘后的 macOS `launchd` 或 `cron` 可以调用同一条刷新命令；MVP 不主动修改用户系统计划任务。
++```
++
 +设置页也可一键备份、下载导出包、上传 `.db` 恢复（恢复前自动生成 `pre-restore-*.db` 并校验 `schema_meta`）。
 +
 +### 5.5 正式账本放在哪（只有一份）
- 
--## AI（可选）
++
 +按 `design-brief-desktop/07 §1`，**正式账本不在项目目录里**：
 +
 +```
@@ -842,11 +1041,11 @@ index a6212f0..9b7dc04 100644
 +
 +- **已安装**：`/Applications/Investment OS.app`（`ditto` 复制，`investment-os` 与 `investment-os-bridge`
 +  与构建产物逐一哈希比对一致）。
-+- **桌面录入台**：`~/Desktop/Investment OS 录入台.app` —— 它的可执行文件是
-+  [`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本）。
-+  **仓库里的这份是唯一源**；改动后需复制进 `.app` 并 `codesign --force --sign -` 重新临时签名。
-+  它负责：定位项目、自检 Python 能跑、检查正式账本存在、占用端口检查、日志轮转、
-+  显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 启动并打开浏览器。
++- **录入通道启动器**：[`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本，唯一源）
++  与同目录的 `打开录入台.command`（双击用）。
++  它负责：定位项目、**功能性**自检 Python 能跑、检查正式账本存在、端口占用检查、日志轮转、
++  显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 绑定并打开浏览器。
++  **不再打包成 `.app`**（原先那个桌面图标已移除并备份），因此也不需要临时签名。
 +
 +## 11. 已知风险与未解决问题
 +
@@ -864,8 +1063,9 @@ index a6212f0..9b7dc04 100644
 +- **只读服务在存储层其实会写一次**：`Repository.__init__` 会执行 `CREATE TABLE IF NOT EXISTS` 与
 +  `INSERT OR REPLACE schema_meta`，因此桌面软件启动时会向正式账本写入（幂等）。对外只暴露查询接口，
 +  但"只读"是接口层面的，不是文件层面的。若要求严格只读，需单独改造。
-+- **桌面权限（TCC）**：录入台需要读取项目目录（在「桌面」下），macOS 对新启动的 App 会要求
-+  「桌面文件夹」访问授权。启动器已内置自检，被拒时弹出可执行的提示，而不再是一个看不懂的 Python 崩溃。
++- **权限**：软件本体与正式账本都在不受 macOS 隐私保护的位置（`/Applications` 与
++  `~/Library/Application Support`），双击即可用。录入通道在终端里跑，天然继承终端的「桌面」访问权限，
++  不再需要为应用单独授权（此前的 TCC 提示问题随桌面 `.app` 一起消失）。
 +- ~~账本已分叉为三份~~ **已解决**：三份内容其实逐行相同（哈希不同是 SQLite 文件布局所致），
 +  现已单一化到 `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`。
 +  开发用的 `...desktop-dev` 保留为隔离测试库（刻意不是副本）。
@@ -879,10 +1079,10 @@ index a6212f0..9b7dc04 100644
 +本地 Streamlit + SQLite + 免费研究数据接口的现金运行费用为 0 元/月。AI 与未来商业数据费用取决于用户自行选择的供应商；
 +系统默认不启用，月度预算上限默认 50 元。免费公开接口不提供稳定性或交易级 SLA。
 diff --git a/desktop/README.md b/desktop/README.md
-index dd01cde..805a0ef 100644
+index dd01cde..27ec31a 100644
 --- a/desktop/README.md
 +++ b/desktop/README.md
-@@ -2,8 +2,14 @@
+@@ -2,8 +2,16 @@
  
  把已经满意的 React 界面和现有的 Python 投资账本，做成一个**能双击打开的 Mac 应用**。
  
@@ -891,15 +1091,17 @@ index dd01cde..805a0ef 100644
 +> **当前阶段：Gate 2 已完成（账本接入）**
 +> 现在读的是**唯一那份正式账本**（原先的"隔离测试账本"阶段已结束）。
 +> 迁移过程与回滚命令见 [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](../docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
-+> 本应用**只读**；要录流水/导入 CSV/刷新行情/做备份，用桌面上的
-+> **`Investment OS 录入台.app`**（旧版 Streamlit 界面，读写同一份账本）。
++> 本应用**只读**；要录流水/导入 CSV/刷新行情/做备份，用项目里的隐藏录入通道：
++> 双击 `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
++> 它刻意不做成图标、不打包成 `.app`，以免再出现第二个叫 "Investment OS" 的东西；
++> 读写的是同一份账本。
 +
 +> **本机已安装**：`/Applications/Investment OS.app`（用 `ditto` 从构建产物复制，字节与签名已校验）。
 +> 重装即再跑一次 `ditto <构建产物> "/Applications/Investment OS.app"`。
  
  ---
  
-@@ -77,13 +83,26 @@ cd desktop && npx tauri build         # 3. 打包 .app / .dmg
+@@ -77,13 +85,26 @@ cd desktop && npx tauri build         # 3. 打包 .app / .dmg
  
  ## 数据、日志、备份放在哪
  
@@ -1059,6 +1261,217 @@ index 0000000..dfd71ea
 +- **`.gitignore` 仍写着 `data/*.db` / `data/backups/` 等条目**，现已无实际作用，但
 +  `tests/test_seed_and_security.py` 会断言该文件包含 `data/*.db`，因此**不修改**。
 +- **无 schema 变更**：本次没有动表结构，`is_demo` 字段的缺失（R-1 根源）留待后续单独任务。
+diff --git a/docs/DESKTOP_03_CODEX_REVIEW.md b/docs/DESKTOP_03_CODEX_REVIEW.md
+new file mode 100644
+index 0000000..cf97487
+--- /dev/null
++++ b/docs/DESKTOP_03_CODEX_REVIEW.md
+@@ -0,0 +1,205 @@
++# DESKTOP_03_CODEX_REVIEW.md — 独立审查请求
++
++- **提出日期**：2026-10-13
++- **审查对象**：commit `d4821b5` → `a3487a9`（3 个提交）
++- **审查人**：Codex（独立方）
++- **提出人**：阿布（WorkBuddy）；需求方与负责人：项目所有者
++- **一句话**：请**带着怀疑**审这三件事——账本位置搬家、假价格护栏、桌面入口收敛。
++  其中第 2 项和第 3 项直接关系钱和用户可用性。
++
++---
++
++## 0. 怎么把这份文件交给 Codex（负责人照做即可）
++
++**前提**：让 Codex 打开**这个仓库**（工作目录 = `/Users/c0437/Desktop/Investment OS`）。
++本文件与配套 patch 都已在 `0184d87` 提交里，Codex 用 `git` 就能读到，不需要额外打包。
++仓库根目录的 `AGENTS.md` 是**项目开发红线**，Codex 会自动读取并受其约束。
++
++**然后直接把下面这段话复制给它**：
++
++```text
++你在这个仓库里做一次独立代码审查。不要修改任何文件，只输出审查结论。
++
++仓库：/Users/c0437/Desktop/Investment OS
++审查范围：commit d4821b5 到 0184d87（共 5 个提交）
++
++先读这三个文件：
++1. docs/DESKTOP_03_CODEX_REVIEW.md — 审查请求，以及需要你回答的 Q1–Q7
++2. AGENTS.md — 本项目的开发红线，你的结论必须与之一致
++3. CURRENT_TASK.md — 任务记录与遗留问题池（L-1 ~ L-16）
++
++然后自己执行 git diff d4821b5..HEAD 查看全部改动。
++（artifacts/codex-review/changes.patch 是同一份 diff 的副本；若你无法执行 git，就直接读它。
++  artifacts/codex-review/evidence.txt 是实测证据输出。）
++
++要求：
++- 逐条回答 Q1–Q7。每条给出：结论 / 依据（文件:行号）/ 风险等级 / 建议改法。
++- Q1（账本文件缺失时会静默建一个空账本）与 Q2（演示价过滤的选择语义）必须给出明确判断，不要含糊其辞。
++- 如果你发现请求书里没列到的问题，单独写一节「额外发现」。
++- 明确指出你认为我判断错误、过度设计、或改动风险过高的地方，不要客套。
++- 不要修改任何文件、不要提交。
++```
++
++**不需要**在提示词里重复项目背景：`.md` 里已经写全了。
++
++> 如果你用的是**网页版 Codex（不能访问本机文件）**，那就把这四个文件作为附件给它：
++> `docs/DESKTOP_03_CODEX_REVIEW.md`、`AGENTS.md`、`CURRENT_TASK.md`、
++> `artifacts/codex-review/changes.patch`，并把上面提示词里的"自己执行 git diff"改成"读附件里的 patch"。
++
++---
++
++## 1. 配套文件
++
++| 文件 | 内容 |
++|---|---|
++| `artifacts/codex-review/changes.patch` | 完整 patch（`git diff d4821b5..a3487a9`，1689 行） |
++| `artifacts/codex-review/file-list.txt` | 变更文件清单 + 三个提交 |
++| `artifacts/codex-review/evidence.txt` | 实测证据（测试、类型检查、服务自检、账本指纹） |
++
++```bash
++# 复现（在项目根目录）
++git diff d4821b5..a3487a9
++./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp   # 期望 32 passed, 1 skipped
++cd frontend && npm run test                                # 期望 14 passed
++cd frontend && npm run typecheck                           # 期望 0 错误
++```
++
++---
++
++## 2. 改了什么（按风险排序）
++
++### 2.1 正式账本搬家（风险最高）
++
++原先三份同名 SQLite 同时存在（项目目录一份、应用数据目录一份、开发隔离库一份）。
++现在**只有一份**正式账本：`~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`。
++
++做法：`investment_os/config.py` 新增 `APP_DATA_DIR`，`database_path` / `backups_dir` / `exports_dir`
++全部由它派生；`cli.py` 与 `ui/app.py` 的写盘地址跟着改。项目内的账本被**移动**（非删除）到
++外部备份目录。依据是 `design-brief-desktop/07 §1`：正式 SQLite 必须在 Application Support，
++不得放在工作目录。
++
++**实测**：迁移前后内容指纹一致（`6b8f0002f70f1d2b009c14682131ed8f`），总资产仍为 `40,561.10`。
++取证与回滚命令见 `docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`。
++
++### 2.2 假价格护栏（关系钱）
++
++`quotes_daily` 表**没有** `is_demo` 字段，唯一信号是 Provider 写进 `source` 的字符串。
++正式账本里此刻就有 **8 条 `offline_demo_fixture` 报价，与真实 AKShare 报价落在同一个交易日**
++（600519 演示 1550 vs 真实 1263；002594 演示 110 vs 真实 84.95；300750 演示 260 vs 真实 297.75）。
++
++本次把过滤规则从 `api/desktop.py` 抽到 `investment_os/storage/quote_quality.py`（纯 stdlib，
++可脱离 FastAPI 单测），并新增 `tests/test_demo_quote_guard.py`（15 条，含"承重证明"：
++不做过滤时演示价确实会改写市值）。
++
++### 2.3 桌面入口收敛
++
++原先用户可见两个同名入口，其中"真软件"从未安装、桌面上那个只是打开旧网页的 4 KB 脚本，
++导致负责人判定"版本乱了"。现在：可见入口只有 `/Applications/Investment OS.app`；
++旧网页版保留为**不做图标**的隐藏录入通道（`launcher/打开录入台.command`）。
++
++---
++
++## 3. 已自查并确认无问题的部分
++
++- 未改数据库 schema、未改会计口径（平均成本法 / TWR / 回撤约定）、未改既有测试断言。
++- 未新增任何运行时依赖；前端测试用 Node 内置 runner + 原生类型剥离。
++- 未改 Git 历史，未推送（本仓库无远程）。
++- 迁移全程源库只读打开 + SQLite 官方 backup API，快照逐一校验 `integrity_check` 与行数。
++
++---
++
++## 4. 请重点质疑的问题（**这是本文件的核心**）
++
++### Q1. 账本默认路径改动是否引入"静默生成空账本"的失败模式？🔴
++
++`config.py` 的默认值从项目内路径改为 `~/Library/Application Support/...`。
++`Repository.__init__` 会 `initialize()` → `CREATE TABLE IF NOT EXISTS`。
++**因此若目标文件不存在，程序不会报错，而是静默创建一个空账本**，用户会看到"资产全没了"。
++
++当前缓解：只加在录入通道启动器里（检查账本存在 → 不存在就弹错并拒绝启动）。
++**请判断**：这个缓解够不够？写库路径（CLI、桌面服务的 `Repository(db_path)`）是否也需要同样的守卫？
++空账本与"账本被误删"在用户视角几乎无法区分——是否应该在 `initialize()` 层加一条
++"库已存在但业务表为空 → 拒绝并告警"的规则？
++
++### Q2. 演示价过滤的**选择语义**是否会在真实场景下退化？🔴
++
++`newest_verified_quotes()` 只在该 symbol **已是最大 `data_date`** 的行里挑非演示行。
++考虑这个场景：
++
++- 2026-10-09 收盘后抓到真实价（`AKShare/Tencent`，data_date = 10-09）；
++- 之后断网，离线回退写入演示价（`offline_demo_fixture`，**data_date 晚于 10-09**）。
++
++于是 `MAX(data_date)` 落在只有演示行的那一天 → 全部被过滤 → 该 symbol **无报价** →
++持仓退回**截图基线市值**（`basis = historical_snapshot`），而 10-09 的**真实**收盘价明明还在库里。
++
++方向上是保守的（绝不拿假价当真价），但代价是**丢掉了可用且真实的信息**。
++**当前严格性说明**：`data/fixtures/offline_quotes.csv` 里所有行的 `data_date` 都是 `2026-10-09`，
++与真实报价同日，因此**此刻不会触发**该退化——它是一个**潜在**缺陷，触发条件是离线样例的日期
++晚于真实抓取日期。
++
++**请判断**：这是可接受的保守，还是应该改成"在**非演示**行里取最新 date"（即优先用最近的**真实**价，
++同时如实标注该日期已过期）？我倾向后者更符合"不丢信息 + 不造假"，但它会改变 `stale` 与
++`valuation_date` 的语义，所以我没有擅自改，只在报告里指出。
++
++### Q3. 字符串匹配的护栏是否足够？是否必须上 schema？🟠
++
++判据是 `source` 字符串包含 `demo` / `fixture` / `offline`（大小写不敏感，见 `quote_quality.py`）。
++**请列举绕过路径**：例如新 Provider 命名为 `cache`、`fallback`、`local`、`sample`、`test`
++就不会被拦。同时请评估：加一个 `quotes_daily.is_demo`（或 `source_type`）字段的成本与迁移风险
++（表已有 20 行、11 张表、无 migration 框架），是否值得？
++
++### Q4. 「只读服务」其实会写库，有没有隐患？🟠
++
++桌面软件的只读桥用 `Repository(db_path)`，而 `Repository.__init__` 会执行
++`CREATE TABLE IF NOT EXISTS` 与 `INSERT OR REPLACE INTO schema_meta`。
++也就是**每次启动都会对正式账本发起写事务**，"只读"只是接口层面。
++
++现在录入通道（可写）与桌面服务（名义只读）会**同时打开同一个库**，因此共用同一个 `-wal`。
++**请判断**：在 WAL 模式下，一个长驻写入方 + 一个启动即写一次的读取方，是否存在锁竞争或
++`database is locked` 的现实风险？是否应该显式设置 `busy_timeout`、或让桥以 `mode=ro` 打开？
++
++### Q5. 前端测试不在类型检查范围内，是否会漂移？🟡
++
++`frontend/tests/format.test.ts` 刻意放在 `tsconfig.json` 的 `include`（只有 `src`）之外，
++以避免因缺少 `@types/node` 而让生产类型门失败。
++**副作用**：测试文件自身的类型错误不会被 `tsc --noEmit` 发现，只能靠运行时报错。
++**请判断**：这是合算的取舍，还是应该单独加一个 `tsconfig.tests.json` + `@types/node` 检查测试？
++
++### Q6. 启动器的"功能性自检"是否过度？🟡
++
++`launcher/InvestmentOSLauncher` 目前会实际调用 `python -c 'import sys; print(...)'` 来验证解释器可用
++（而不只是 `-x` 判断文件存在），理由：macOS 对「桌面」目录的隐私保护会让解释器能被执行、
++却读不到 `.venv/pyvenv.cfg`，从而抛出裸的 `Fatal Python error`。
++**请判断**：这个自检会不会有副作用（冷启动变慢、异常时误报）？是否有更标准的做法？
++
++### Q7. 提交粒度与信息是否合理？🟡
++
++3 个提交按 `docs` / `feat(ledger)` / `test` 切分。文档提交里同时包含了"迁移后的事实"
++（即它描述的是最终状态，而不是那一步的中间状态）。
++**请判断**：这样切分是否反而妨害了回滚粒度？（若要回滚账本迁移，文档不会跟着回滚。）
++
++---
++
++## 5. 明确不在本次审查范围
++
++- UI 视觉与交互（未改动 `frontend/src` 任何组件）
++- 会计算法本身（未改动 `portfolio/`、`monitoring/`）
++- Gate 3 能力（开机自启、后台常驻、定时任务、把录入并入软件本体）——均未实施
++- `docs/V3_00_BASELINE.md` 等历史审计文档中的结论（本次未复核）
++
++---
++
++## 6. 已知未解决项（不要求本次审查，但请知悉）
++
++| # | 项 | 说明 |
++|---|---|---|
++| L-1 | 演示价根源 | 见 Q3 |
++| L-3 | `job_runs.rows_written` 口径是"处理标的数" | 未改 |
++| L-9 | 只读服务在存储层会写一次 | 见 Q4 |
++| L-11 | 安装到 `/Applications` 仍是手工 `ditto` | 无安装脚本 |
++| L-12 | 无开机自启 / 定时刷新 | Gate 3 |
++| L-14 | 项目根 `Y标志图标.png`（1.1 MB）无代码引用 | 未跟踪、未删 |
++| L-15 | `artifacts/design-review/*.png` 30 张仍在库 | 是否保留待定 |
++| L-16 | 真软件仍只读，记账只能走隐藏通道 | 建议下一轮处理 |
++
++完整清单见 `CURRENT_TASK.md` 的「遗留问题」。
 diff --git a/frontend/package.json b/frontend/package.json
 index 41f780c..48a312c 100644
 --- a/frontend/package.json
@@ -1541,6 +1954,26 @@ index 2a37a67..0db2bec 100755
 +show_error "启动超时。日志：$LOG_FILE\n请把该文件交给 Codex 排查。"
  exit 1
 -
+diff --git "a/launcher/\346\211\223\345\274\200\345\275\225\345\205\245\345\217\260.command" "b/launcher/\346\211\223\345\274\200\345\275\225\345\205\245\345\217\260.command"
+new file mode 100755
+index 0000000..0e2dc24
+--- /dev/null
++++ "b/launcher/\346\211\223\345\274\200\345\275\225\345\205\245\345\217\260.command"
+@@ -0,0 +1,14 @@
++#!/bin/zsh
++#
++# 双击启动「录入通道」。
++#
++# 这不是软件本体 —— 软件是 /Applications/Investment OS.app（只读，看数字用）。
++# 这里只提供唯一可写的那部分能力：录流水、导入 CSV、导入净值、刷新行情、备份/恢复。
++#
++# 刻意不做成桌面图标，也不打包成 .app：避免再出现第二个叫 "Investment OS" 的东西。
++# 关掉浏览器页面后，在终端窗口按 Ctrl-C 结束服务。
++
++set -u
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++exec "$HERE/InvestmentOSLauncher"
 diff --git a/tests/test_demo_quote_guard.py b/tests/test_demo_quote_guard.py
 new file mode 100644
 index 0000000..96c58f3

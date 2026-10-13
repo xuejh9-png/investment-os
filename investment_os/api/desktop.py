@@ -24,13 +24,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from investment_os.portfolio.calculator import calculate_portfolio
+from investment_os.storage.quote_quality import is_demo_source, newest_verified_quotes
 from investment_os.storage.repository import Repository
 
 # ----------------------------------------------------------------- conventions
-
-# Any quote row whose source matches one of these markers is treated as demo/offline
-# data and is never allowed into a valuation.
-DEMO_SOURCE_MARKERS = ("demo", "fixture", "offline")
 
 # Origins a real desktop webview may use. Anything else is rejected outright.
 ALLOWED_ORIGINS = {
@@ -45,11 +42,6 @@ ALLOWED_ORIGINS = {
 
 def _now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def _is_demo_source(source: str | None) -> bool:
-    text = (source or "").lower()
-    return any(marker in text for marker in DEMO_SOURCE_MARKERS)
 
 
 def _asset_type_of(symbol: str, market: str | None) -> str:
@@ -73,7 +65,8 @@ def verified_quotes(repo: Repository) -> dict[str, dict[str, Any]]:
     """Return, per symbol, the newest *non-demo* quote at that symbol's latest date.
 
     Mirrors ``Repository.latest_quotes()`` but drops offline/demo sources so a
-    fixture price can never become a valuation input.
+    fixture price can never become a valuation input. The filtering rule itself lives in
+    ``investment_os.storage.quote_quality`` so it can be unit-tested without FastAPI.
     """
     rows = repo.query(
         """SELECT q.* FROM quotes_daily q JOIN (
@@ -81,14 +74,7 @@ def verified_quotes(repo: Repository) -> dict[str, dict[str, Any]]:
            ) latest ON latest.symbol = q.symbol AND latest.data_date = q.data_date
            ORDER BY q.symbol, q.fetched_at DESC"""
     )
-    picked: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        if _is_demo_source(row.get("source")):
-            continue
-        current = picked.get(row["symbol"])
-        if current is None or str(row.get("fetched_at") or "") > str(current.get("fetched_at") or ""):
-            picked[row["symbol"]] = row
-    return picked
+    return newest_verified_quotes(rows)
 
 
 def _prov(kind: str, label: str, *, source_ref: str | None = None, as_of: str | None = None,

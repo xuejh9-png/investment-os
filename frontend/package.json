@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build && node scripts/inline-build.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "typecheck": "tsc --noEmit",
+    "test": "TZ=Asia/Shanghai node --experimental-strip-types --test tests/*.test.ts",
     "capture": "node scripts/capture-screenshots.mjs"
   },
   "dependencies": {

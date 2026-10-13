@@ -1,0 +1,43 @@
+# 本次审查的变更文件清单
+# 基线 commit: d4821b5
+# 目标 commit: a3487a9
+
+## 逐次提交
+a3487a9 test: 钉住演示价护栏，并补前端纯函数测试
+37d97f9 feat(ledger): 正式账本单一化到 Application Support（Gate 2）
+21f343d docs(governance): 建立 AI 开发约束、统一任务记录与 Gate 2 迁移记录
+
+## 变更文件（含新增/修改/删除）
+ AGENTS.md                                 | 185 ++++++++++++++++++
+ CURRENT_TASK.md                           | 313 ++++++++++++++++++++++++++++++
+ README.md                                 | 301 ++++++++++++++++++++++------
+ desktop/README.md                         |  31 ++-
+ docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md | 123 ++++++++++++
+ frontend/package.json                     |   1 +
+ frontend/tests/format.test.ts             | 126 ++++++++++++
+ investment_os/api/__main__.py             |   5 +
+ investment_os/api/desktop.py              |  22 +--
+ investment_os/cli.py                      |   4 +-
+ investment_os/config.py                   |  21 +-
+ investment_os/storage/quote_quality.py    |  42 ++++
+ investment_os/ui/app.py                   |   6 +-
+ launcher/InvestmentOSLauncher             |  84 ++++++--
+ tests/test_demo_quote_guard.py            | 140 +++++++++++++
+ 15 files changed, 1307 insertions(+), 97 deletions(-)
+
+## 文件状态明细
+A	AGENTS.md
+A	CURRENT_TASK.md
+M	README.md
+M	desktop/README.md
+A	docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md
+M	frontend/package.json
+A	frontend/tests/format.test.ts
+M	investment_os/api/__main__.py
+M	investment_os/api/desktop.py
+M	investment_os/cli.py
+M	investment_os/config.py
+A	investment_os/storage/quote_quality.py
+M	investment_os/ui/app.py
+M	launcher/InvestmentOSLauncher
+A	tests/test_demo_quote_guard.py

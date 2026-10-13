@@ -1,0 +1,1689 @@
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+index 0000000..ebbd099
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,185 @@
++# AGENTS.md — AI 开发约束
++
++本文件是**任何 AI（WorkBuddy / DeepSeek / Codex 等）在本仓库动手前必须先读的约束**。
++与 `README.md`（是什么、怎么跑）和 `CURRENT_TASK.md`（这次做什么）配套：
++**本文件管「不许怎么做」，`CURRENT_TASK.md` 管「这次做什么、做到什么算完」。**
++
++违反本文件任一条 → 停止修改并先报告，不要「先做了再说」。
++
++---
++
++## 0. 开工顺序
++
++1. 读 `CURRENT_TASK.md` 当前任务块，确认**验收标准是否已经由负责人确认**。没确认就不进入实现。
++2. 读本文件；读 `README.md` 的架构与模块表。
++3. 声明**影响范围**（见 §2 模板），再动手。
++4. 实现、自测、跑质量门（§5）、按 §8 汇报。
++
++---
++
++## 1. 复用优先，禁止擅自重构
++
++- **优先复用现有架构与模块**：账本口径、去重、幂等、备份/恢复、只读接口、去重指纹等已实现且质量高，
++  必须复用，**不得重写**。
++- **不得擅自大规模重构**：重命名目录、换框架、改数据库 schema、拆分包边界、替换状态管理、
++  更换构建工具，都属于「大规模重构」，一律先出方案并由负责人批准。
++- **不得修改无关业务模块**：任务只涉及 A 文件时，不要顺手改 B。发现 B 有问题 → 记入
++  `CURRENT_TASK.md` 的「遗留问题」，不要在同一个改动里夹带。
++- 保留两代界面并行现状：`app.py`（Streamlit）与 `frontend/`（v3）互不覆盖。
++- 不做「为了 AI 而增加复杂度」：不引入 Agent 框架、抽象层、消息队列、微服务、容器编排。
++
++## 2. 修改前必须声明影响范围
++
++动手前，在 `CURRENT_TASK.md` 的「修改范围」里写清并确认：
++
++```
++影响范围声明
++- 目标文件：（逐个列出）
++- 不改的文件：（明确排除，例如 investment_os/portfolio/ 与 schema）
++- 数据影响：是否读写 SQLite？读哪个库（源库 / 隔离库 / 开发库）？
++- 对外影响：是否改变接口契约 / 构建产物 / 用户可见文案？
++- 回归面：哪些已有测试或行为可能受影响？
++- 回滚方式：如何一键回到改动前（commit / 备份路径）？
++```
++
++## 3. 提高审查级别的场景（数据库 / 权限 / 敏感数据）
++
++以下改动**一律视为高风险**，必须：先备份 → 单独 commit → 出验收证据 → 由负责人确认：
++
++- 任何 `investment_os/storage/` 与 schema 变更、任何数据迁移、任何 `restore` 操作。
++- 触碰**真实账本**：`~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`
++  （唯一正式账本）以及开发隔离库 `.../com.investmentos.desktop-dev/data/investment_os.db`。
++  **未备份不得写入**；不得直接对真实库跑 ad-hoc SQL 修数据。
++  注意：项目目录里**不应**再出现任何 `.db`；若出现，说明有代码回退到了 cwd 相对路径，先查再改。
++- 权限与安全边界：本地服务绑定地址（必须 `127.0.0.1`）、会话口令、CORS 白名单、
++  Tauri capability、前端是否能拿到系统命令。
++- 敏感数据：真实证券代码、持仓、金额、截图、`design-brief*/`（含真实持仓截图，已 gitignore）。
++
++## 4. 密钥与敏感信息
++
++- **不得把密钥写入代码**：API key / token / 口令 / Cookie 只能来自 `.env` 或运行时注入。
++- **不得提交到 Git**：`.env`、数据库、备份、导出、日志、`design-brief*/`、冻结 Sidecar、
++  含真实代码/金额的截图 —— 均已由 `.gitignore` 排除，**不要用 `git add -f` 绕过**。
++- 密钥不得出现在：前端 bundle、命令行参数、URL、日志、报错信息、截图、汇报正文。
++- 新增文件前自查：是否含真实证券代码 / 金额 / 本机绝对路径 / 凭据。
++
++## 5. 质量门（改完必须跑，且如实报告结果）
++
++按改动类型选择；**不得跳过，不得伪造结果**。
++
++| 改动类型 | 必须执行 |
++|---|---|
++| 任何 Python 改动 | `./.venv/bin/python -m pytest -q` + `./.venv/bin/python -m compileall -q investment_os tests` |
++| 账本 / 组合 / 绩效逻辑 | 上述 + 新增/更新对应单元测试；说明数值口径未变 |
++| 存储 / schema | 上述 + 备份与恢复测试 + 手工验证 `PRAGMA integrity_check` |
++| 前端 `frontend/src` | `cd frontend && npm run typecheck && npm run test && npm run build`，产物必须仍是**单文件 + evidence/** |
++| 桌面 / 桥接 / 启动器 | `desktop/scripts/verify-app.sh` 或 `frontend/scripts/verify-desktop-live.mjs`；改了启动器要同步进桌面 `.app` 并重新临时签名 |
++| 文案 / 界面 | 实跑截图或实机打开确认；确认没有把技术报错暴露到投资使用页 |
++
++**基线（2026-10-13 实跑）**：Python `32 passed, 1 skipped`；前端 `14 passed`。
++若你的改动让数量下降 → 视为回归，不许汇报为通过。
++
++```bash
++./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp   # Python（沙箱下必须带 --basetemp）
++cd frontend && npm run test                                # 前端（Node 内置 runner，零新增依赖）
++```
++
++> **环境提示（非项目缺陷）**：在被沙箱托管的 Python 里，pytest 默认把临时目录建到系统
++> `/private/var/folders/...`，会被沙箱拒绝并报一批 `PermissionError` setup error（表现为
++> 「通过数骤降到个位数」）。这不是代码回归。遇到时改用工作区内临时目录重跑：
++> `./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp`，跑完删掉 `./.pytest-tmp`。
++> 汇报时必须说明这是沙箱限制，不得把它当成测试失败或测试通过。
++
++- **不得伪造测试结果**：不许写「应该会通过」「理论上是绿的」。没跑就说没跑，跑了失败就贴失败输出。
++- 不许为了让测试通过而**降低验收标准**、删断言、放宽阈值、改测试数据迁就实现。
++  标准要改，先在 `CURRENT_TASK.md` 里改并说明理由，再改代码。
++- 修复新问题按固定顺序：现象 → 定位模块 → 最小复现 → 根因证据 → 修复 → 自动化测试 → 回归记录。
++  **不靠反复盲试**。
++
++## 6. 重要修改必须可回滚
++
++- 每个阶段一个**可回滚的 commit**；改前先确认 `git status` 干净或已知。
++- 触碰数据前先备份：CLI `backup`，或 `shasum -a 256` 记录源库哈希，改后比对。
++- 汇报里必须写明回滚命令与备份位置。
++- 不得使用破坏性 Git 操作（`push --force`、`reset --hard`、`rebase`）改历史。
++
++## 7. 项目专属红线（比通用规范优先级更高）
++
++1. **口径不许改**：平均成本法、现金/成本/已实现/未实现盈亏、TWR、最大回撤的算法与
++   「资金流发生于期末估值前」的约定，属计会计准则，未经负责人书面同意不得改动。
++2. **未知就是未知**：未覆盖的数据只能显示「未知 / 未连接 / 失败」，**不能填 0、不能推测、不能造历史净值**。
++3. **演示数据不得进正式估值**：`is_demo: true` 或 `source` 含 `demo`/`fixture`/`offline` 的记录，
++   必须被阻断在正式估值与正式界面之外。不得用演示持仓/演示行情填充正式资产。
++4. **不得硬编码模型厂商 / 模型名 / 价格**；不得让大模型算会计数值。
++5. **不得绕过反爬 / 猜密码 / 抓 Cookie**；不得假定 Mac 支持 Windows-only 券商 SDK；
++   不得自动登录券商、自动提交买卖订单。
++6. **界面禁止**：`st.radio` 圆形单选导航、顶部五标签代替侧边栏、胶囊按钮导航、裸数据库字段表、
++   满屏大标题、大饼图撑满、渐变与玻璃拟态。
++   **唯一有效导航形态**：常驻 Linear 风格左侧栏（图标 + 文字列表，可折叠为窄图标栏）。
++   （「取消侧边栏改顶部导航」的旧建议已正式作废。）
++7. **不得生成无效伪网址**：演示/占位链接一律指向随构建发布的本地录制素材
++   （`frontend/public/evidence/*.html` → `dist/evidence/`），不许用 `.invalid` 之类不可解析域名。
++   没有原文时**不渲染链接**。
++8. **不得复制平行副本**：一个版本只有一个产物目录（`frontend/dist`）与一个根目录入口文件。
++   `dist/` 现在含 `index.html` + `evidence/` 两项，内联脚本只清理 `assets/`，不要顺手清掉 `evidence/`。
++9. **不得说「页面能打开 / 测试绿了」就等于有真实账户同步或无人值守监控。**
++10. **不得用 `npm run dev` / `pip install` 的运行方式称为「已交付成品」**。用户能双击打开的那一份才叫交付。
++11. **正式账本只有一个位置**：`$APP_DATA_DIR/data/investment_os.db`
++    （默认 `~/Library/Application Support/com.investmentos.desktop/`；见 `config.py: APP_DATA_DIR`）。
++    不得把用户数据写进项目目录、`.app/Contents/Resources` 或 `/tmp`（依据 `design-brief-desktop/07 §1`）。
++    **不得用符号链接把另一个路径指向同一份库** —— SQLite 的 `-wal`/`-shm` 按传入的路径字符串命名，
++    两个不同路径打开同一个库会产生两个 WAL 文件，可能损坏数据。
++    `.../com.investmentos.desktop-dev/` 是**开发端到端测试用的隔离库**，刻意独立，不要合并、也不要让它指向正式库。
++12. **不得删除或清理 `~/Desktop/InvestmentOS_backups/`**：那是可回滚备份。
++
++## 8. 汇报要求
++
++- **技术汇报用白话**：先讲「这是什么、对我们有什么影响」，术语只放括号里补充；新名词当场一句话解释。
++- **汇报完成前必须验证磁盘上的真实内容**（路径、文件存在性、哈希、实际行数），不得凭记忆。
++- **交付要真的打开**：生成 HTML 后额外跑一次 `open "<绝对路径>"`，并在回复里说「已经打开了」。
++- **长清单折叠**：会话名、明细表等放进默认收起的折叠区，主视图只留结论与图表。
++- 汇报必须包含：做了什么 / 明确没动什么 / 如何验证 / 证据位置 / 回滚方式 / 遗留问题。
++- **必须记录未解决问题**：任何未修的缺陷、绕过的限制、不确定的判断，都写进
++  `CURRENT_TASK.md` 的「遗留问题」，**不许静默略过**。
++
++## 9. 必须由负责人批准的操作
++
++- 任何触碰**真实账本**的写入、迁移、恢复。
++- schema 变更、依赖新增、构建链/架构变更。
++- 开机自启、后台常驻、定时任务、无限重试网络任务。
++- 删除或移动既有文件/目录；清理任何「看起来是临时文件」的东西。
++- `git push` / 建新分支 / 改 remote。
++- 对外分发（签名、公证、发给别人的 Mac）。
++
++## 10. 必须升级给 Codex 独立审查的情形
++
++- 账本口径、schema、迁移、备份/恢复的任何改动。
++- `investment_os/api/`（只读契约与安全边界）的任何改动。
++- 涉及密钥、权限、CORS、Tauri capability 的改动。
++- 声称修复了 P0 / 数据可信度问题，或声称某项风险已消除。
++- 单次改动超过约 300 行，或同时跨 3 个以上模块。
++- 与验收标准存在解释分歧，或某条验收标准本次要下调。
++
++审查时提供给 Codex：`CURRENT_TASK.md` 任务块 + `git diff` + 实跑证据 + 明确的待质疑问题。
++
++---
++
++## 附：常用命令
++
++```bash
++# 测试与语法
++./.venv/bin/python -m pytest -q
++./.venv/bin/python -m compileall -q investment_os tests
++
++# 前端
++cd frontend && npm run typecheck && npm run build && npm run capture
++
++# 桌面
++bash desktop/scripts/build-app.sh
++bash desktop/scripts/verify-app.sh
++
++# 数据
++./.venv/bin/python -m investment_os.cli backup
++./.venv/bin/python -m investment_os.cli export
++shasum -a 256 data/investment_os.db
++```
+diff --git a/CURRENT_TASK.md b/CURRENT_TASK.md
+new file mode 100644
+index 0000000..04d0040
+--- /dev/null
++++ b/CURRENT_TASK.md
+@@ -0,0 +1,313 @@
++# CURRENT_TASK.md — 统一任务记录
++
++一个任务一块。**同时只允许一个任务处于「进行中」**，历史任务移到文件末尾「已完成任务」。
++本文件是 AI 与负责人的共同事实来源：AI 只按本文件的任务块施工，超出方块范围的改动先报告。
++
++---
++
++## 使用规则
++
++1. **验收标准必须先由负责人确认。** 未确认前，任务状态只能是「待确认」，AI 不得进入实现阶段。
++2. **施工过程中不得为让任务通过而降低标准。** 需要改标准时，先改本文件并写明理由与影响，再改代码。
++3. AI 完成实现后填写「实际完成情况」「测试要求」的实跑结果与「遗留问题」，不得留空、不得写「应该没问题」。
++4. 任何未修的缺陷、绕过的限制、不确定判断，必须写进「遗留问题」，不许静默略过。
++5. 触碰到需批准范围（见 `AGENTS.md` §9）时，状态转为「等待批准」并停止。
++
++---
++
++## 状态取值
++
++`待确认` → `已确认，进行中` → `待验收` → `已完成` / `已回滚` / `等待批准`
++
++---
++
++# 当前任务
++
++## T-2026-10-13-02 账本单一化 + 桌面软件就位 + 补护栏测试（Gate 2）
++
++- **状态**：待验收（授权范围内已全部执行）
++- **负责人**：你（2026-10-13 一次性授权「全部我都授权你去放手干」）
++- **执行**：阿布（WorkBuddy）
++- **创建日期**：2026-10-13
++- **优先级**：高
++
++### 任务目标
++
++把上一轮列出的「需批准清单」全部执行完，并消除"桌面上那个 app 到底是不是我们的软件"这一困惑：
++① 清理占用 8501 的孤儿进程；② 正式账本单一化（Gate 2）；③ 修好桌面入口；④ 补两项最小测试；
++⑤ 把真正构建出来的桌面软件安装到可双击的位置。
++
++### 业务背景
++
++- 真正的软件（Tauri 原生程序 + 冻结 Python 服务）**从未被安装**，一直躺在
++  `desktop/src-tauri/target/release/bundle/` 里；桌面上唯一叫 "Investment OS" 的东西是一个
++  **4.4 KB 的 shell 脚本**，只负责打开旧版网页。名字撞车 = 用户看到"版本乱了"。
++- 三份同名账本同时存在，任何一份被写入后立刻分叉；用户会在两个入口看到不同数字。
++- 正式账本里已有 **8 条与真实报价同交易日的演示报价**，读取边界是"假价格"与"真估值"之间唯一的门，却没有测试守护。
++
++### 修改范围
++
++- 新增：`investment_os/storage/quote_quality.py`、`tests/test_demo_quote_guard.py`、
++  `frontend/tests/format.test.ts`、`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`
++- 修改：`investment_os/config.py`（新增 `APP_DATA_DIR`；`backups_dir` / `exports_dir` 派生）、
++  `investment_os/cli.py`、`investment_os/ui/app.py`（备份/导出写入位置）、
++  `investment_os/api/desktop.py`（改用共享护栏，删除重复实现）、
++  `investment_os/api/__main__.py`（仅补交叉引用注释）、
++  `launcher/InvestmentOSLauncher`（重写）、`frontend/package.json`（新增 `test` 脚本）、
++  `README.md` / `AGENTS.md` / `CURRENT_TASK.md`
++- 环境动作：安装 `/Applications/Investment OS.app`；重命名桌面入口并重新临时签名；
++  终止孤儿进程 59384；账本快照 + 移出 + 验证
++- 不改：数据库 schema、会计口径、既有测试的断言、`frontend/src` 任何组件、
++  `desktop/src-tauri` 源码、`design-brief*/`
++
++### 不允许修改的内容
++
++- 会计口径（平均成本法 / TWR / 回撤约定）、`storage/db.py` 的 schema
++- `tests/` 中既有测试的断言与测试数据
++- 设计令牌与界面结构（`index.css`、`tailwind.config.js`、各页面组件）
++- `design-brief/`、`design-brief-desktop/`（含真实持仓截图）
++- Git 历史（本轮只做本地提交，不推送、不改写历史）
++
++### 验收标准
++
++1. 项目目录内**不再存在任何 `.db`**；`data/` 只剩 `fixtures/`。
++2. 正式账本数字与迁移前一致：已确认总资产 **¥40,561.10**；三只持仓数量/市值不变。
++3. Python 测试数**不少于**原有 17 条，且全部通过。
++4. 新增的"演示价不得进估值"测试包含**承重证明**（不做过滤时市值确实会被改动）。
++5. 前端新增测试可在**不引入任何新依赖**的前提下通过；`npm run typecheck` 保持 0 错误。
++6. 随软件发布的冻结服务对正式账本 `--health` 返回 `ok: true`。
++7. 桌面入口与真软件**名字与用途不再混淆**；两者读写**同一份**账本。
++8. 8501 端口无遗留监听；新启动器只绑 `127.0.0.1`。
++
++### 影响范围声明
++
++- 数据影响：**是**。正式账本位置从项目目录改到 Application Support；项目内账本已移出（未删除）。
++  全程先做一致性快照并校验行数，回滚命令见迁移文档 §6。
++- 对外影响：桌面入口改名；新增 `npm run test` 脚本；新增 `APP_DATA_DIR` 配置概念。
++- 回归面：`config.py` 默认值是 `cli.py` / `ui/app.py` 的写入位置的来源，已同步修改；测试用 tmp_path 隔离，不受影响。
++- 回滚方式：`git checkout investment_os/config.py investment_os/cli.py investment_os/ui/app.py`；
++  账本按迁移文档 §6 用快照覆盖。
++
++### 测试要求
++
++| 项 | 命令 | 期望 |
++|---|---|---|
++| Python 回归 | `./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp` | 32 passed, 1 skipped |
++| 语法检查 | `./.venv/bin/python -m compileall -q investment_os tests` | 无输出 |
++| 前端纯函数 | `cd frontend && npm run test` | 14 passed |
++| 前端类型门 | `cd frontend && npm run typecheck` | 0 错误 |
++| 启动器语法 | `zsh -n launcher/InvestmentOSLauncher` | 通过 |
++| 冻结服务自检 | `"/Applications/Investment OS.app/Contents/MacOS/investment-os-bridge" --health --db "$HOME/Library/Application Support/com.investmentos.desktop/data/investment_os.db"` | `ok: true, holdings: 3` |
++| 项目内无账本 | `find . -name "*.db"`（排除 node_modules/desktop） | 无输出 |
++| 8501 无遗留 | `lsof -nP -iTCP:8501 -sTCP:LISTEN` | 无输出（或本机自启的录入台，仅绑 127.0.0.1） |
++
++### 实际完成情况
++
++- **孤儿进程**：已确认身份（PID 59384，cwd 为项目目录，绑 `*:8501`）后 `kill`，端口已释放。
++- **账本单一化**：三份账本内容指纹实测**完全一致**（`6b8f0002…`，此前"已分叉"的判断是错的，
++  仅凭文件哈希推断导致的误判，已在 README §11 与迁移文档中更正）。
++  已生成三份一致性快照 + 原文件移出 + 清单落盘到
++  `~/Desktop/InvestmentOS_backups/20261013-ledger-home/`。
++- **代码**：`APP_DATA_DIR` 成为唯一权威位置；备份/导出改写到该目录；护栏收敛为单一实现。
++- **测试**：新增 15 条 Python（护栏）+ 1 条 importorskip（桌面适配器）；新增 14 条前端纯函数测试。
++- **桌面**：`/Applications/Investment OS.app` 已安装（逐文件哈希校验一致）；
++  桌面入口重命名为 `Investment OS 录入台.app` 并同步 Info.plist 名称、重新临时签名。
++- **实跑证据（2026-10-13）**：
++  - Python `32 passed, 1 skipped`；前端 `14 passed`；`typecheck` 0 错；`compileall` 0 错
++  - 冻结服务：`{"ok": true, "accounts": 1, "holdings": 3, "watchlist": 8, "positions_valued": 3}`
++  - 迁移后总资产仍为 `40561.1`
++  - 真软件启动后 Sidecar 参数：`--db .../com.investmentos.desktop/data/investment_os.db`
++- **未完成验证（如实记录）**：录入台的"双击 → 授权 → 打开浏览器"整条链路**未能在本机沙箱内端到端验证**。
++  以 `open` 启动该 `.app` 时，子进程读 `.venv/pyvenv.cfg` 被拒（`Operation not permitted`），
++  疑似 macOS 对「桌面」文件夹的 TCC 保护；直接运行同一脚本则完全正常（HTTP 200、只绑 127.0.0.1、
++  账本/日志/pid 均落在 Application Support）。启动器已内置自检，被拒时会弹出可执行的中文提示。
++
++### 遗留问题
++
++| # | 问题 | 证据 | 影响 | 建议归属 |
++|---|---|---|---|---|
++| L-1 | 演示价污染只缓解未根除：`quotes_daily` 无 `is_demo` 字段 | 正式库现有 8 条 `offline_demo_fixture`，与真价同交易日（600519：1550 vs 1263） | 换 Provider 命名即可能绕过关键词过滤 | **下一轮单独任务** |
++| L-2 | ~~账本已分叉为三份~~ | 内容指纹实测一致；已单一化 | — | ✅ 已解决 |
++| L-3 | `job_runs.rows_written` 语义是「处理标的数」而非「价格变化数」 | `docs/V3_00_BASELINE.md` HIGH-2 | 任何基于它的"刷新差异"展示都是错的 | 需先改口径再展示 |
++| L-4 | ~~前端无单元测试~~ | 已补 14 条纯函数测试 | — | ✅ 已解决（仍无组件/交互测试） |
++| L-5 | ~~孤儿进程占用 8501~~ | 已终止；新启动器只绑回环 | — | ✅ 已解决 |
++| L-6 | ~~日志无上限~~ | 录入台日志已加 5 MB 轮转；18 MB 旧日志已移出 | — | ✅ 已解决 |
++| L-7 | 未做 Apple 签名/公证 | `docs/DESKTOP_01_GATE1_REPORT.md` §四.3 | 别人 Mac 上会被 Gatekeeper 拦 | 另行决策 |
++| L-8 | 项目外的明文凭据表 `密码 jiahao.xue_credentials.xlsx`（桌面） | `ls ~/Desktop` | 与本项目无关，属凭据卫生风险 | 仅提示，不在本项目范围 |
++| L-9 | 「只读服务」在存储层其实会写一次 | `Repository.__init__` → `initialize()` 执行建表 + `INSERT OR REPLACE schema_meta` | 桌面软件启动即写正式账本（幂等），"只读"仅是接口层面 | 如需严格只读需单独改造 |
++| L-10 | 录入台双击链路未端到端验证（macOS 桌面 TCC 权限） | 见「实际完成情况」末条 | 用户首次双击可能需授权一次 | 待用户实测反馈 |
++| L-11 | `/Applications` 安装是手工 `ditto`，无安装脚本 | 本轮手工执行 | 重装软件需重跑同样命令 | 建议加 `desktop/scripts/install-app.sh` |
++| L-12 | 未做开机自启 / 后台常驻 / 定时刷新（Gate 3） | 需求包列为 Gate 3；涉及常驻需单独批准 | 行情不会自动更新 | Gate 3 |
++
++---
++
++## 已完成任务
++
++### T-2026-10-13-01 建立 AI 开发与质量验收机制（文档初始化）
++
++- **状态**：已完成（2026-10-13）
++- **执行**：阿布
++- **交付**：`README.md`（完善）、`AGENTS.md`（新建）、`CURRENT_TASK.md`（新建）。
++- 原任务块保留在下方，其中「遗留问题池」已合并进 T-2026-10-13-02 并更新状态。
++
++### T-2026-10-13-01 建立 AI 开发与质量验收机制（文档初始化）
++
++- **状态**：已完成（2026-10-13）
++- **负责人**：你
++- **执行**：阿布（WorkBuddy）
++- **创建日期**：2026-10-13
++- **优先级**：高（阻塞后续所有改动）
++
++### 任务目标
++
++在不破坏现有系统的前提下，建立一套轻量级、可复用的 AI 开发与质量验收机制：
++完成现状调查、补齐 `README.md` / `AGENTS.md` / `CURRENT_TASK.md`、评估测试基础并给出最小测试方案。
++
++### 业务背景
++
++项目已迭代到 v4 桌面化（Gate 1 完成），但缺少统一的开发约束与任务记录格式。
++结果是：AI 每次改动都重新判断边界，容易出现「顺手重构」「改了无关模块」「改完不知道算不算完」。
++负责人不是职业程序员，需要一套不依赖口头约定的、文件化的规则。
++
++### 修改范围
++
++- 新增：`AGENTS.md`、`CURRENT_TASK.md`
++- 完善：`README.md`（在保留原有全部事实内容的前提下，补充架构图、模块依赖表、依赖清单、质量门、风险指针）
++- **只读调查**：`investment_os/`、`tests/`、`docs/`、`frontend/`、`desktop/`、`data/`、`design-brief*/`
++- 不改：任何业务代码、任何 SQLite、任何构建产物、Git 历史
++
++### 不允许修改的内容
++
++- `investment_os/**` 全部源码（尤其 `storage/`、`portfolio/`、`ai/`、`api/`）
++- `tests/**`（不改断言、不改测试数据）
++- `frontend/**`、`desktop/**` 源码与配置
++- `data/**` 下所有账本、备份、导出、日志
++- `docs/**` 既有文档（只新增，不覆盖）
++- `design-brief/`、`design-brief-desktop/`（含真实持仓截图）
++- `.gitignore`、`pyproject.toml`、`requirements*.txt`
++- Git：不提交、不推送、不建分支、不改历史
++
++### 验收标准
++
++（**待负责人逐条确认**——确认后 AI 才开始后续实现类任务）
++
++1. `README.md` 能独立回答：项目目标、系统架构、主要模块及依赖关系、数据存储位置与数据流、三种运行方式、现有依赖清单；原有事实内容（已实现能力清单、会计口径、AI 可选配置、费用）**一条都没有丢**。
++2. `AGENTS.md` 覆盖全部指定约束：复用现有架构 / 不擅自大规模重构 / 不改无关模块 / 改前声明影响范围 / 数据库与权限与敏感数据提高审查级别 / 密钥不入代码与 Git / 重要修改可回滚 / 不伪造测试结果 / 必须记录未解决问题。
++3. `CURRENT_TASK.md` 提供统一任务记录格式，包含全部指定字段，且**明确写出「验收标准应在开发前由负责人确认」与「不得为通过而降低标准」**。
++4. 给出最小可行测试方案，且**不引入新框架**（复用现有 pytest / Playwright / 验收脚本）。
++5. 交付报告涵盖：项目结构、主要工程风险、创建或修改的规范文件、建议增加的最小测试能力、需负责人批准的操作、值得交 Codex 审查的问题。
++6. **未修改任何业务代码**；`git status` 中除新增规范文件与本文件外无其他变化；Python 测试仍 17 passed。
++
++### 测试要求
++
++| 项 | 命令 | 期望 |
++|---|---|---|
++| Python 回归 | `./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp`（见注） | 17 passed |
++| 语法检查 | `./.venv/bin/python -m compileall -q investment_os tests` | 无输出（0 错） |
++| 未改业务代码 | `git status --short` | 仅新增 3 个 md 文档 + 原有未跟踪图标文件 |
++| 文件落盘核验 | `ls -la README.md AGENTS.md CURRENT_TASK.md`；`wc -l` | 三个文件存在且非空 |
++
++> 注：直接跑 `pytest -q` 时，沙箱会拦截 pytest 在 `/private/var/folders/...` 建临时目录，
++> 报 12 个 `PermissionError` setup error（表现为 5 passed / 12 errors）。**这不是代码回归**，
++> 用 `--basetemp=./.pytest-tmp` 即可得到真实结果 17 passed，跑完删除该目录。
++
++（前端类型检查 / 构建 / 截图本轮不适用：未改 `frontend/`。）
++
++### 实际完成情况
++
++- 现状调查：已完成（技术栈、模块依赖、数据流、启动构建、Git、测试、风险、文档完备度，见交付报告）。
++- `README.md`：已完善。新增架构图、模块依赖表、两代/三代入口对照表、三种运行方式、依赖表、质量门、已知风险。
++  原有「已实现能力」「会计与数据口径」「AI 可选配置」「费用」「测试」内容全部保留；
++  修正了原文中失效的启动路径（原为 `~/Documents/ChatGPT/投资`，现为实际项目路径）。
++- `AGENTS.md`：已新建。
++- `CURRENT_TASK.md`：已新建（本文件）。
++- 业务代码：**未改动一行**。
++- 实跑证据（2026-10-13）：
++  - `pytest -q --basetemp=./.pytest-tmp` → **17 passed in 5.63s**
++  - `compileall -q investment_os tests` → 无输出（0 错）
++  - `git status --short` → `M README.md`、`?? AGENTS.md`、`?? CURRENT_TASK.md`、`?? Y标志图标.png`（图标为改动前既有未跟踪文件）
++  - 文档落盘：README.md 247 行 / 15,184 B；AGENTS.md 165 行 / 9,841 B；CURRENT_TASK.md 175 行 / 8,485 B
++- 待补：无（等负责人确认验收标准后，本任务转「已完成」）。
++
++### 遗留问题
++
++> 本轮只调查、未修复。以下为已核实存在的工程风险，按建议优先级排列。
++
++| # | 问题 | 证据 | 影响 | 建议归属 |
++|---|---|---|---|---|
++| L-1 | 演示价污染只缓解未根除：`quotes_daily` 无 `is_demo` 字段，靠在读取边界按 `source` 字符串过滤 | `investment_os/api/desktop.py:33,72-91`；`docs/V3_00_BASELINE.md` BLOCKER-1 | 换一个 Provider 命名就可能绕过过滤，假价格进正式估值 | Gate 2 |
++| L-2 | 账本已分叉为三份且哈希不同 | `shasum` 三库哈希互不相等 | 用户看到的两处数字可能不一致；误合并会丢数据 | Gate 2（迁移方案先行） |
++| L-3 | `job_runs.rows_written` 语义是「处理标的数」而非「价格变化数」 | `docs/V3_00_BASELINE.md` HIGH-2 | 任何基于它的「刷新差异」展示都是错的 | 需先改口径再展示 |
++| L-4 | 无 AI 界面层自动化测试：`frontend/` 无单元测试，只有 Playwright 截图断言 | `frontend/package.json` 无 test 脚本 | 逻辑回归只能靠人眼看截图 | 建议加最小 vitest 或纯函数断言 |
++| L-5 | 残留孤儿进程占用 8501 端口 | `lsof -iTCP:8501` → PID 59384（10-09 启动，绑定 `*:8501`） | 旧进程持旧路径；且监听所有网卡 | 需负责人批准后清理 |
++| L-6 | 日志无上限 | `data/investment-os.log` 18 MB，无轮转 | 长期膨胀占盘 | 低优先，可加轮转 |
++| L-7 | 未做 Apple 签名/公证 | `docs/DESKTOP_01_GATE1_REPORT.md` §四.3 | 别人 Mac 上会被 Gatekeeper 拦 | 另行决策 |
++| L-8 | 项目外的敏感文件：桌面存在明文凭据表 `密码 jiahao.xue_credentials.xlsx` | `ls ~/Desktop` | 与本项目无关，但属凭据卫生风险 | 仅提示，不在本项目范围 |
++
++---
++
++## 空白模板（复制这段新建任务）
++
++```markdown
++## T-YYYY-MM-DD-NN 任务标题
++
++- **状态**：待确认
++- **负责人**：
++- **执行**：
++- **创建日期**：
++- **优先级**：
++
++### 任务目标
++
++（一句话说清做完之后世界变成什么样）
++
++### 业务背景
++
++（为什么要做；不做会怎样）
++
++### 修改范围
++
++- 新增：
++- 修改：
++- 只读调查：
++- 不改：
++
++### 不允许修改的内容
++
++（明确排除，防止 AI 顺手扩大范围）
++
++### 验收标准
++
++（**必须由负责人逐条确认后才开工**；可测量、可复现、不依赖主观判断）
++
++1.
++
++### 影响范围声明
++
++- 数据影响：
++- 对外影响：
++- 回归面：
++- 回滚方式：
++
++### 测试要求
++
++| 项 | 命令 | 期望 |
++|---|---|---|
++|  |  |  |
++
++### 实际完成情况
++
++（AI 填：做了什么、实跑结果、证据位置。不得写「应该通过」）
++
++### 遗留问题
++
++（AI 填：未修缺陷、绕过的限制、不确定判断。没有就写「无」）
++```
++
++---
++
++## 更早的任务
++
++- Gate 0 / Gate 1 的汇报在 [`docs/DESKTOP_00_GATE0_REPORT.md`](docs/DESKTOP_00_GATE0_REPORT.md)、
++  [`docs/DESKTOP_01_GATE1_REPORT.md`](docs/DESKTOP_01_GATE1_REPORT.md)，
++  v3 前端在 [`docs/V3_01_DESIGN_REVIEW.md`](docs/V3_01_DESIGN_REVIEW.md)。格式不同，保留原样，不迁移。
+diff --git a/README.md b/README.md
+index a6212f0..9b7dc04 100644
+--- a/README.md
++++ b/README.md
+@@ -2,45 +2,65 @@
+ 
+ 一个本地优先、低成本的个人投资研究与日频监控系统。它不会自动交易，也不会把 AI 输出当作事实或投资建议。
+ 
+----
+-
+-## v3 高保真前端原型（PR-0 / PR-1 / PR-2 交付物）
+-
+-新前端正在 `frontend/` 下以 React + TypeScript + Tailwind + Vite 重建，目标是把 Streamlit 界面替换为
+-Linear 风格的研究工作台（常驻可折叠侧边栏 / 深色浅色双主题 / ⌘K 全局搜索 / 五页真实交互）。
++本文件是**项目总入口文档**：目标、架构、模块、运行方式、依赖、质量门、已知风险。
++开发约束见 [`AGENTS.md`](AGENTS.md)，当前任务见 [`CURRENT_TASK.md`](CURRENT_TASK.md)。
+ 
+-**打开方式**：双击项目根目录的 `Investment OS v3 高保真原型.html`
+-（真身是 `frontend/dist/index.html`，单文件构建产物，可在 `file://` 下直接打开，不需要服务器）。
++---
+ 
+-**注意**：这是设计评审用的原型，界面内所有数值均为设计演示数据，未连接任何真实券商或数据库，
+-**没有修改任何业务代码**。原先的 Streamlit 版（`app.py`）保持原样可用，两者并行。
++## 1. 项目目标
+ 
+-| 文档 | 内容 |
+-|---|---|
+-| `docs/V3_00_BASELINE.md` | 现有仓库只读审计：能力清单、P0 数据风险、备份与迁移计划、技术方案取舍 |
+-| `docs/V3_01_DESIGN_REVIEW.md` | 本轮交付说明：如何打开、截图清单、逐页交互、与原版差异、仍是样例的部分 |
+-| `docs/V3_OPEN_QUESTIONS.md` | 需要你决策的 3 个开放问题（券商接口 / 资产规模 / 数据源优先级） |
++1. **账本可信**：所有金额来自用户提供的真实凭据（截图基线 + 流水 + CSV），缺失的部分显示「未知」，不填 0、不推测。
++2. **数据可追溯**：每条报价带来源、数据日、抓取时间、校验状态；演示/离线价格永远不进正式估值。
++3. **研究与监控分离**：确定性的风险规则负责触发，AI 只在有事件时被调用，输出标记为「待人工核实」。
++4. **本地优先、零月费**：SQLite + 本地界面，默认不联网、不启用 AI。
+ 
+-开发命令：
++## 2. 系统架构
+ 
+-```bash
+-cd frontend
+-npm run dev       # 本地开发 http://127.0.0.1:5173
+-npm run build     # 重新产出 dist/index.html（单文件）
+-npm run capture   # 重新生成截图到 ../artifacts/design-review/
++```
++                    ┌─────────────────────────────┐
++   双击入口 ───────▶│ 界面层（两代并行）            │
++                    │  A. Streamlit (app.py)      │
++                    │  B. React 单文件原型 (v3)     │
++                    │  C. Tauri 桌面壳 (v4/Gate1)   │
++                    └──────────┬──────────────────┘
++                               │  A: 直接调用         B: 设计 fixture
++                               │  C: 127.0.0.1 + 每次启动随机口令（只读）
++                               ▼
++                    ┌─────────────────────────────┐
++                    │ 服务/适配层                   │
++                    │  investment_os/api/desktop.py│  ← 只读契约适配（FastAPI）
++                    │  investment_os/cli.py        │  ← init/refresh/scan/backup/export
++                    └──────────┬──────────────────┘
++                               ▼
++                    ┌─────────────────────────────┐
++                    │ 领域层                        │
++                    │  portfolio/  平均成本法、TWR、回撤│
++                    │  monitoring/ 确定性风险规则      │
++                    │  ai/         事件触发 + 复核     │
++                    │  data/       行情 Provider      │
++                    └──────────┬──────────────────┘
++                               ▼
++                    ┌─────────────────────────────┐
++                    │ 存储层 storage/               │
++                    │  SQLite（WAL）11 张业务表      │
++                    └─────────────────────────────┘
+ ```
+ 
+----
++**数据流（关键路径）**
+ 
+-## 日常打开
++1. 用户凭据（截图 / CSV / 手工录入）→ `accounts` / `transaction` / `position_snapshots` / `nav_history`。
++2. 行情 `data/providers` → `quotes_daily`（带 `source` / `data_date` / `fetched_at` / `validation_status`）。
++3. `portfolio/calculator` 用「最新快照基线 + 其后的流水 + 合格报价」算持仓、成本、盈亏、现金。
++4. 桌面只读接口在**读取边界**丢掉 `source` 含 `demo`/`fixture`/`offline` 的报价，再交给界面（这是 R-1 假价格风险在读取侧的封堵）。
++5. `monitoring/rules` 生成去重预警（指纹）；有事件才调 AI，调用记录进 `ai_runs`（含模拟标记与费用）。
+ 
+-在桌面双击 **启动 Investment OS.app**。入口会自动启动本地服务并打开浏览器，无需打开终端。桌面的 `Investment OS` 文件夹是项目入口，指向 macOS 的 Application Support 中保存的唯一正式项目；不要删除该入口。
++## 3. 主要模块
+ 
+-## 已实现
++### 3.0 已实现能力（已核实存在）
+ 
+ - 多账户 SQLite 账本：买入、卖出、独立费用、分红、外部出入金、账户间转账。
+ - 历史持仓快照与交易流水分离。初始三只持仓及 359.70 元现金来自用户提供的历史截图；没有补造其余约 11 万元的账户。
+-- 平均成本法计算持仓、现金、已实现/未实现盈亏；缺价格或成本时返回“不可计算”。
++- 平均成本法计算持仓、现金、已实现/未实现盈亏；缺价格或成本时返回「不可计算」。
+ - 完整净值/外部资金流 CSV 导入，并按独立账户范围计算 TWR 与最大回撤；模板位于 `examples/nav_history.csv`。
+ - CSV 导入、字段校验和 `external_id` 幂等去重；样例位于 `examples/transactions.csv`。
+ - AKShare 日线 Provider、手动刷新、命令行刷新、抓取日志、过期识别及明确标记的离线回退。
+@@ -51,72 +71,245 @@ npm run capture   # 重新生成截图到 ../artifacts/design-review/
+ - 中文 Streamlit 看板：总览、持仓与收益、观察池与研究、事件与预警、设置与健康。
+ - 全量 CSV ZIP 导出、SQLite 在线备份、验证后恢复。
+ 
+-## 快速启动（macOS）
++### 3.1 模块依赖表
++
++| 模块 | 路径 | 职责 | 关键依赖 |
++|---|---|---|---|
++| 配置 | `investment_os/config.py` | 读 `.env`，唯一 Settings 入口 | `python-dotenv` |
++| 存储 | `investment_os/storage/db.py` | 建表、连接、事务上下文、WAL | stdlib `sqlite3` |
++| 仓储 | `investment_os/storage/repository.py` | 全部读写 SQL、CSV 导入、去重、备份/恢复/导出 | `db.py` |
++| 报价质量护栏 | `investment_os/storage/quote_quality.py` | **演示/离线价不得进估值**的唯一定义处；纯 stdlib，便于单测 | 无 |
++| 组合计算 | `investment_os/portfolio/calculator.py` | 平均成本法、现金、未实现/已实现盈亏、过期识别 | `repository` |
++| 绩效 | `investment_os/portfolio/performance.py` | TWR、最大回撤 | 纯函数 |
++| 行情 | `investment_os/data/service.py` + `data/providers/` | 刷新编排、AKShare / 离线 Provider、回退 | `akshare`、`requests` |
++| 监控 | `investment_os/monitoring/rules.py` | 集中度、单日波动、过期、回撤复核规则与指纹去重 | `calculator` |
++| AI | `investment_os/ai/service.py` | 事件判定、调用、独立复核、费用预算、模拟隔离 | `requests` |
++| 种子 | `investment_os/seed.py` | 三只持仓 + 359.70 元现金的真实截图基线 | `repository` |
++| CLI | `investment_os/cli.py` | `init` / `refresh` / `scan-risks` / `backup` / `export` | 上述全部 |
++| Streamlit 界面 | `investment_os/ui/app.py`（入口 `app.py`） | 中文看板五页 | `streamlit`、`pandas`、`plotly` |
++| 桌面只读接口 | `investment_os/api/desktop.py` | 真实账本 → 前端契约；演示报价过滤 | `fastapi` |
++| 桌面桥启动器 | `investment_os/api/__main__.py` | 回环绑定、随机口令、`--health` 冒烟、父进程看门狗 | `uvicorn` |
++| v3 前端 | `frontend/src/` | React + TS + Tailwind 研究工作台；自研 hash 路由 | React 18、Vite、Tailwind |
++| 前端数据缝 | `frontend/src/api/` | `client.ts` 决定用 fixture 还是真实桥；页面只调 `api` | — |
++| 桌面外壳 | `desktop/src-tauri/` | Tauri 2 开窗、单实例、拉起/回收 Sidecar、写日志 | Rust / Tauri 2 |
++| 启动器 | `launcher/InvestmentOSLauncher` | 旧版桌面双击启动脚本 | shell |
++
++## 4. 三种界面并行（名字相近，用途不同——不要互相覆盖）
++
++⚠️ **先看这张表，能省掉大部分困惑**：桌面上那个 `Investment OS 录入台.app`（4 KB 脚本）**不是软件本体**，
++它只是打开旧版网页；真正的软件在「应用程序」里。
++
++| 形态 | 在哪 | 能做什么 | 数据来源 | 状态 |
++|---|---|---|---|---|
++| **A. 桌面软件（真软件）** | `/Applications/Investment OS.app` | 看：研究台（持仓/观察池/事件/复盘）。**只读**，不能改账本 | 正式账本（只读服务） | 可用，Gate 1 |
++| **B. 录入台（旧版网页）** | 桌面 `Investment OS 录入台.app` | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） | 可用 |
++| C. v3 高保真原型 | 双击根目录 `Investment OS v3 高保真原型.html` → `frontend/dist/index.html` | 看：界面设计评审用 | 设计 fixture（全部 `is_demo: true`） | 可用，**未连真实库** |
++
++一句话：**要看数字，双击「应用程序」里的 Investment OS；要录流水，双击桌面上的「Investment OS 录入台」。**
++两个都读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
++
++`/Applications/Investment OS.app` 是 Tauri 2 原生外壳 + 冻结的 Python 只读服务（`investment-os` 8.8 MB
+++ `investment-os-bridge` 16 MB），可整体拷走；它的构建与边界见 [`desktop/README.md`](desktop/README.md)。
++
++## 5. 运行方式
++
++### 5.0 日常怎么用（非技术路径）
++
++- **看数字** → 双击「应用程序」里的 **Investment OS**（或启动台搜索）。
++  首次打开如果 macOS 问是否允许访问桌面/文件夹，点允许。
++- **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击桌面上的 **Investment OS 录入台**。
++  它会启动本地网页服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机）。
++  如果弹出一个说明权限的提示框，点提示里写的路径去系统设置授权后重试。
++- 项目外的 `InvestmentOS_backups` 是可回滚备份，**不要删**。
++
++### 5.1 Streamlit 版（录入台；开发时手动跑）
+ 
+ ```bash
+-cd /Users/c0437/Documents/ChatGPT/投资
++cd "/Users/c0437/Desktop/Investment OS"
+ python3 -m venv .venv
+-source .venv/bin/activate
+-python -m pip install -r requirements.txt
+-python -m investment_os.cli init
+-python -m streamlit run app.py
++./.venv/bin/python -m pip install -r requirements.txt
++./.venv/bin/python -m investment_os.cli init
++./.venv/bin/python -m streamlit run app.py
+ ```
+ 
+ 浏览器通常自动打开 `http://localhost:8501`。
+ 
+-无需网络的演示刷新：
++无需网络的演示刷新与风险扫描：
++
++```bash
++./.venv/bin/python -m investment_os.cli refresh --offline
++./.venv/bin/python -m investment_os.cli scan-risks
++```
++
++真实公开日线（会访问外部数据源）：
++
++```bash
++./.venv/bin/python -m investment_os.cli refresh
++```
++
++### 5.2 v3 前端原型
++
++```bash
++cd frontend
++npm run dev       # 本地开发 http://127.0.0.1:5173
++npm run build     # 产出 dist/index.html（单文件，可 file:// 双击）
++npm run capture   # 截图到 ../artifacts/design-review/
++```
++
++> 构建脚本末尾会把 JS/CSS **内联进单个 HTML**（`scripts/inline-build.mjs`）。这是为了 `file://` 双击能开；
++> 浏览器拒绝从 `file://` 加载外部 ES module，不内联就白屏。**不要复制第二份 dist。**
++
++### 5.3 macOS 桌面版（Gate 1；已安装）
++
++前置：Xcode 命令行工具、Node、Python 3.11+（Rust 由脚本处理）。
+ 
+ ```bash
+-python -m investment_os.cli refresh --offline
+-python -m investment_os.cli scan-risks
++python3 -m venv .venv-desktop
++./.venv-desktop/bin/pip install -r requirements-desktop.txt
++bash desktop/scripts/build-app.sh
+ ```
+ 
+-真实公开日线 PoC：
++构建产物在 `desktop/src-tauri/target/release/bundle/{macos,dmg}/`；
++**已安装的那一份在 `/Applications/Investment OS.app`**（用 `ditto` 复制，签名与字节均已校验一致）。
++重装覆盖 / 卸载方式见 [`desktop/README.md`](desktop/README.md)。
++
++### 5.4 数据、备份、恢复
+ 
+ ```bash
+-python -m investment_os.cli refresh
++./.venv/bin/python -m investment_os.cli backup     # → $APP_DATA_DIR/backups/
++./.venv/bin/python -m investment_os.cli export     # → $APP_DATA_DIR/exports/*.zip（全表 CSV）
+ ```
+ 
+-每日收盘后的 macOS `launchd` 或 `cron` 可以调用同一条刷新命令；MVP 不主动修改用户系统计划任务。
++设置页也可一键备份、下载导出包、上传 `.db` 恢复（恢复前自动生成 `pre-restore-*.db` 并校验 `schema_meta`）。
++
++### 5.5 正式账本放在哪（只有一份）
+ 
+-## AI（可选）
++按 `design-brief-desktop/07 §1`，**正式账本不在项目目录里**：
++
++```
++~/Library/Application Support/com.investmentos.desktop/
++├── data/investment_os.db     ← 唯一正式账本（录入台可写，桌面软件只读）
++├── backups/                  ← CLI 与设置页的备份 / 导出
++└── logs/                     ← bridge.log（桌面软件）
++                               streamlit.log（录入台，超过 5 MB 自动轮转一次）
++```
++
++所有读写方都解析到**同一个路径字符串**（`config.py: APP_DATA_DIR`），因此共用同一个 `-wal` 文件。
++**不要**用符号链接把别处的路径指过来——SQLite 的 `-wal`/`-shm` 按路径字符串命名，
++两个不同路径打开同一个库会产生两个 WAL，可能损坏数据。
++两个环境变量可覆盖：`INVESTMENT_OS_DATA_DIR`（整棵树）、`INVESTMENT_OS_DB`（仅账本文件）。
++
++项目目录里的 `data/` 现在**只**放随程序发布的只读素材 `data/fixtures/`。
++迁移过程、取证与回滚命令见 [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
++
++## 6. 依赖
++
++| 文件 | 用途 | 内容 |
++|---|---|---|
++| `requirements.txt` | Streamlit 运行 + 测试 | streamlit、pandas、plotly、python-dotenv、requests、akshare、pytest |
++| `pyproject.toml` | 打包与 pytest 配置（`testpaths=["tests"]`、`pythonpath=["."]`） | 同上，`dev` extra 含 pytest |
++| `requirements-desktop.txt` | **桌面桥专用**，刻意与主环境分离 | fastapi、uvicorn（运行时）+ pyinstaller（仅构建） |
++| `frontend/package.json` | v3 前端 | react 18、lucide-react、clsx；dev: vite、tailwind、typescript、@playwright/test |
++| `desktop/package.json` | 桌面壳 | @tauri-apps/cli |
++
++**新增依赖前必须记录**：目的、成本、替代方案。Tauri 2 / PyInstaller / FastAPI / SQLite 的组合够用时，
++不引入 Redis、Postgres、Celery、Docker、云函数。
++
++## 7. AI（可选）
+ 
+ 复制 `.env.example` 为 `.env`，按供应商当前官方配置填写：
+ 
+ ```dotenv
+ AI_API_KEY=...
+-AI_BASE_URL=...
+-AI_MODEL=...
++AI_BASE_URL=https://api.deepseek.com
++AI_MODEL=
+ AI_MONTHLY_BUDGET_CNY=50
+ AI_INPUT_CNY_PER_MILLION_TOKENS=...
+ AI_OUTPUT_CNY_PER_MILLION_TOKENS=...
+ ```
+ 
+-模型名和价格没有硬编码。没有密钥时真实调用按钮禁用，核心账本与监控照常工作。设置页提供模拟链路；模拟记录带 `is_simulated=1`，不作为正式事实。
++模型名与价格**没有硬编码**。没有密钥时真实调用按钮禁用，核心账本与监控照常工作。
++模拟记录带 `is_simulated=1`，不作为正式事实。
+ 
+-## 会计与数据口径
++## 8. 会计与数据口径
+ 
+ - 本位币为 CNY。当前真实核算只覆盖 CNY；未来直接持有港股时必须先实现带日期与来源的汇率。
+ - A 股上市跨境 ETF 按人民币价格记账。
+ - 买入成本包含手续费与税费；卖出使用移动平均成本法，手续费与税费冲减卖出所得；分红计入已实现损益。
+-- 外部入金/出金和内部转账只改变资本/现金，不计入证券已实现盈亏。完整净值历史的 TWR 使用“资金流发生于期末估值前”的日频约定。
++- 外部入金/出金和内部转账只改变资本/现金，不计入证券已实现盈亏。完整净值历史的 TWR 使用「资金流发生于期末估值前」的日频约定。
+ - 初始快照平均成本由 `截图市值 - 截图浮动盈亏` 推导；这不是一笔虚构交易，也不代表经券商流水核验的完整成本。
+ - 未提供完整历史净值和外部资金流时，不展示总账户收益率或最大回撤。
+ - 暂不支持送转、拆分、ETF 份额变化和港币换汇自动核算；发生这类事件时应先停止自动收益解释并人工对账。
+ - AKShare 官方声明数据仅供研究参考，且部分接口可能因不可控因素移除。系统保留最后有效值并标明日期/来源，不称为实时行情。
+ 
+-完整字段与恢复说明见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
++完整字段与恢复说明见 [`docs/OPERATIONS.md`](docs/OPERATIONS.md)。
+ 
+-## 测试
++## 9. 测试与质量门
+ 
+ ```bash
+-source .venv/bin/activate
+-pytest -q
+-python -m compileall -q investment_os tests
++./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp   # 32 passed, 1 skipped
++./.venv/bin/python -m compileall -q investment_os tests
++cd frontend && npm run typecheck && npm run build && npm run capture
++cd frontend && npm run test                                 # 14 passed（无需新增依赖）
+ ```
+ 
+-测试覆盖账本现金/成本/盈亏、转账、TWR、最大回撤、CSV/公告去重、过期行情、AI 零调用与模拟隔离、种子快照精确性和敏感文件忽略规则。
+-
+-## 费用
+-
+-本地 Streamlit + SQLite + 免费研究数据接口的现金运行费用为 0 元/月。AI 与未来商业数据费用取决于用户自行选择的供应商；系统默认不启用，月度预算上限默认 50 元。免费公开接口不提供稳定性或交易级 SLA。
++- Python 测试：账本现金/成本/盈亏、转账、TWR、最大回撤、CSV/公告去重、过期行情、AI 零调用与模拟隔离、
++  种子快照精确性、备份/恢复、20 日波动仿真、Streamlit 五页烟测、敏感文件忽略规则，
++  以及 **`tests/test_demo_quote_guard.py`**——钉死"演示价不得进估值"（含承重证明：不做过滤时市值确实会被改掉）。
++- 前端测试：`npm run test` 用 **Node 内置 test runner + 原生类型剥离**跑 `frontend/tests/*.test.ts`，
++  零新增依赖，不进入生产类型检查范围（`tsconfig.json` 的 `include` 只有 `src`）。
++  覆盖"未知值绝不变成 0"、金额/百分比/时间格式与四舍五入边界。
++- 桌面：`desktop/scripts/verify-app.sh` 与 `frontend/scripts/verify-desktop-live.mjs` 端到端断言
++  （真实账本已连接、演示价未使用、失败时显示重连而非回落演示）。
++- 冻结服务自检（等价于"发布版能不能读正式账本"）：
++  `"/Applications/Investment OS.app/Contents/MacOS/investment-os-bridge" --health --db "$HOME/Library/Application Support/com.investmentos.desktop/data/investment_os.db"`
++- **当前基线（2026-10-13 实跑）：Python 32 passed / 1 skipped；前端 14 passed。** 质量门细节见 `AGENTS.md`。
++
++> ⚠️ 沙箱环境直接跑 `pytest -q` 会因拒绝在 `/private/var/folders/...` 建临时目录而报 12 个
++> `PermissionError`（看起来像 5 passed / 12 errors）。**不是代码回归**，加 `--basetemp=./.pytest-tmp` 即可。
++
++## 10. 桌面版说明
++
++macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面）的设计、安全边界、
++构建方式、数据/日志/备份位置、卸载方式与已知边界，全部见 [`desktop/README.md`](desktop/README.md)。
++
++当前机器上的实际部署：
++
++- **已安装**：`/Applications/Investment OS.app`（`ditto` 复制，`investment-os` 与 `investment-os-bridge`
++  与构建产物逐一哈希比对一致）。
++- **桌面录入台**：`~/Desktop/Investment OS 录入台.app` —— 它的可执行文件是
++  [`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本）。
++  **仓库里的这份是唯一源**；改动后需复制进 `.app` 并 `codesign --force --sign -` 重新临时签名。
++  它负责：定位项目、自检 Python 能跑、检查正式账本存在、占用端口检查、日志轮转、
++  显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 启动并打开浏览器。
++
++## 11. 已知风险与未解决问题
++
++> 详细审计见 [`docs/V3_00_BASELINE.md`](docs/V3_00_BASELINE.md)、
++> [`docs/DESKTOP_00_CURRENT_AUDIT.md`](docs/DESKTOP_00_CURRENT_AUDIT.md)、
++> [`docs/DESKTOP_01_GATE1_REPORT.md`](docs/DESKTOP_01_GATE1_REPORT.md)、
++> [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
++> 活动问题清单维护在 [`CURRENT_TASK.md`](CURRENT_TASK.md) 的「遗留问题」一节。
++
++- **R-1 演示价污染（已缓解，根源未除）**：正式账本 `quotes_daily` 里此刻就有 **8 条
++  `offline_demo_fixture` 报价**，且与真实 AKShare 报价**落在同一个交易日**（600519 演示价 1550 vs 真实价 1263）。
++  读取边界已按 `source` 字符串过滤（`storage/quote_quality.py`），并有回归测试钉住；
++  但表本身仍无 `is_demo` 字段，一旦有新的 Provider 命名绕过三个关键词即会失效。**建议下一轮单独任务处理。**
++- **R-5 刷新计数口径**：`job_runs.rows_written` 是「处理标的数」，不是「价格变化数」；界面显示「未测量」而非假数字。
++- **只读服务在存储层其实会写一次**：`Repository.__init__` 会执行 `CREATE TABLE IF NOT EXISTS` 与
++  `INSERT OR REPLACE schema_meta`，因此桌面软件启动时会向正式账本写入（幂等）。对外只暴露查询接口，
++  但"只读"是接口层面的，不是文件层面的。若要求严格只读，需单独改造。
++- **桌面权限（TCC）**：录入台需要读取项目目录（在「桌面」下），macOS 对新启动的 App 会要求
++  「桌面文件夹」访问授权。启动器已内置自检，被拒时弹出可执行的提示，而不再是一个看不懂的 Python 崩溃。
++- ~~账本已分叉为三份~~ **已解决**：三份内容其实逐行相同（哈希不同是 SQLite 文件布局所致），
++  现已单一化到 `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`。
++  开发用的 `...desktop-dev` 保留为隔离测试库（刻意不是副本）。
++- ~~残留孤儿进程~~ **已清理**：占用 8501 端口、绑定 `*:8501`（暴露到局域网）的 10-09 遗留 Streamlit 进程已终止；
++  新的录入台启动器显式绑定 `127.0.0.1`。
++- ~~日志无上限~~ **已处理**：录入台日志迁到 `$APP_DATA_DIR/logs/streamlit.log`，超过 5 MB 自动轮转一次
++  （保留一份 `.1`）。项目内的 18 MB 旧日志已移出到迁移备份目录。
++
++## 12. 费用
++
++本地 Streamlit + SQLite + 免费研究数据接口的现金运行费用为 0 元/月。AI 与未来商业数据费用取决于用户自行选择的供应商；
++系统默认不启用，月度预算上限默认 50 元。免费公开接口不提供稳定性或交易级 SLA。
+diff --git a/desktop/README.md b/desktop/README.md
+index dd01cde..805a0ef 100644
+--- a/desktop/README.md
++++ b/desktop/README.md
+@@ -2,8 +2,14 @@
+ 
+ 把已经满意的 React 界面和现有的 Python 投资账本，做成一个**能双击打开的 Mac 应用**。
+ 
+-> **当前阶段：Gate 1（最小桌面闭环）**
+-> 用的是**隔离测试账本**，不是你的正式账本。正式账本的接入（备份 + 可回滚迁移）属于 Gate 2，需要你单独确认。
++> **当前阶段：Gate 2 已完成（账本接入）**
++> 现在读的是**唯一那份正式账本**（原先的"隔离测试账本"阶段已结束）。
++> 迁移过程与回滚命令见 [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](../docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
++> 本应用**只读**；要录流水/导入 CSV/刷新行情/做备份，用桌面上的
++> **`Investment OS 录入台.app`**（旧版 Streamlit 界面，读写同一份账本）。
++
++> **本机已安装**：`/Applications/Investment OS.app`（用 `ditto` 从构建产物复制，字节与签名已校验）。
++> 重装即再跑一次 `ditto <构建产物> "/Applications/Investment OS.app"`。
+ 
+ ---
+ 
+@@ -77,13 +83,26 @@ cd desktop && npx tauri build         # 3. 打包 .app / .dmg
+ 
+ ## 数据、日志、备份放在哪
+ 
+-一切都在这一个文件夹里，**不在 .app 内部**（所以升级/删掉 app 不会丢数据）：
++彻底在 `.app` 外面（所以升级 / 删掉 app 不会丢数据），而且是**全项目唯一**的一份：
+ 
+ ```
+ ~/Library/Application Support/com.investmentos.desktop/
+-├── data/investment_os.db     # 账本
+-├── logs/bridge.log           # 本地服务日志（排障先看这个）
+-└── backups/                  # 备份（Gate 2 使用）
++├── data/investment_os.db     # 唯一正式账本（本应用只读；录入台可写）
++├── backups/                  # 备份与导出（CLI 与录入台设置页写这里）
++└── logs/bridge.log           # 本应用的本地服务日志（排障先看这个）
++                             # streamlit.log 是录入台的日志，超过 5 MB 自动轮转一次
++```
++
++读写方都用**同一个路径字符串**（`investment_os/config.py: APP_DATA_DIR`），因此共用同一个 `-wal` 文件。
++**不要**用符号链接把别处指过来：SQLite 的 `-wal`/`-shm` 按路径命名，两个不同路径打开同一个库会产生
++两个 WAL，可能损坏数据。开发端到端测试用的是另一个刻意隔离的库
++`~/Library/Application Support/com.investmentos.desktop-dev/`，不要指向正式库。
++
++自检（不用开窗口，直接问随软件发布的冻结服务）：
++
++```bash
++"/Applications/Investment OS.app/Contents/MacOS/investment-os-bridge" --health \
++  --db "$HOME/Library/Application Support/com.investmentos.desktop/data/investment_os.db"
+ ```
+ 
+ ## 卸载
+diff --git a/docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md b/docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md
+new file mode 100644
+index 0000000..dfd71ea
+--- /dev/null
++++ b/docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md
+@@ -0,0 +1,123 @@
++# DESKTOP_02_GATE2_LEDGER_MIGRATION.md — Gate 2 正式账本单一化（迁移记录）
++
++- **执行日期**：2026-10-13
++- **授权**：负责人一次性授权（"全部我都授权你去放手干"）
++- **依据**：`design-brief-desktop/07_数据迁移备份与密钥安全.md` §1（正式 SQLite 必须放在 macOS 用户级
++  Application Support，**不得**放在工作目录、安装目录或 `.app/Contents/Resources`）
++- **结论**：正式账本现在**只有一份**，位于
++  `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`。
++  项目目录不再保留账本副本。
++
++---
++
++## 1. 开工前的实际状态（已取证，非推断）
++
++三份同名账本同时存在：
++
++| 编号 | 路径 | 谁在用 |
++|---|---|---|
++| A | `data/investment_os.db` | Streamlit（`config.py` 原默认值） |
++| B | `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db` | 桌面软件 `.app` 的只读服务 |
++| C | `~/Library/Application Support/com.investmentos.desktop-dev/data/investment_os.db` | 开发端到端测试（`verify-desktop-live.mjs`） |
++
++**A / B / C 的文件哈希互不相同**——这一点先前被误读为"数据已经不同步"。
++
++实测更正：**三份内容逐行完全一致**。逐表行数相同，规范化内容指纹同为
++`6b8f0002f70f1d2b009c14682131ed8f`，`PRAGMA integrity_check` 均为 `ok`，`schema_version` 均为 `1`。
++
++| | 文件哈希（前 32 位） | 内容指纹 | integrity | 行数 |
++|---|---|---|---|---|
++| A 项目 | `1e16c419e9e63bdad214f2e331b415da` | `6b8f0002...` | ok | 1 / 0 / 3 / 20 / 8 / 0 / 0 / 1 / 0 / 3 / 0 |
++| B 正式 | `0dd0ee0c37f4781913d760839ade474b` | `6b8f0002...` | ok | 同上 |
++| C 开发 | `3e0875ff8b34c41326360d4a16a5f0c2` | `6b8f0002...` | ok | 同上 |
++
++行数顺序：accounts / transactions / position_snapshots / quotes_daily / watchlist /
++research_theses / disclosures / alerts / ai_runs / job_runs / nav_history。
++
++**原因**：SQLite 文件哈希受页面分配顺序、freelist、WAL 检查点状态影响，内容相同的两个库文件哈希必然不同。
++**教训**：用文件哈希判断"两份数据是否一致"是错的，必须比内容。
++
++## 2. 真实风险（因此仍需迁移）
++
++虽然内容一致，但结构风险成立：
++
++1. **两份会被写坏的副本**。A 由 Streamlit 写入，B 由桌面软件读取，C 供测试。任何一方被写入后两侧立刻分叉，
++   而用户会在两个入口看到不同的数字——这正是"看起来一样的两份东西"最坏的形态。
++2. **WAL 分叉陷阱**。SQLite 的 `-wal` / `-shm` 文件名由传入的路径字符串决定。若两个进程用不同路径打开
++   同一个库（例如用符号链接），会产生**两个 WAL 文件**，可能损坏数据。因此**不能**用 symlink 合并；
++   必须让所有进程解析到**同一个路径字符串**。
++3. `quotes_daily` 里已有 **8 条 `offline_demo_fixture` 演示报价**，与真实 AKShare 报价落在同一个交易日
++   （例如 600519 演示价 1550 vs 真实价 1263）。演示价污染是实际存在的，不是理论风险。
++
++## 3. 迁移动作
++
++### 3.1 一致性快照（源库全程只读打开）
++
++对 A / B / C 各做一份 SQLite 官方 backup API 快照，并逐项校验：
++`integrity_check == ok` 且 `行数 == 源行数`，否则断言失败中止。
++
++### 3.2 用户数据移出项目目录（移动，不删除）
++
++`data/investment_os.db`、`-wal`、`-shm`、`investment-os.log`（18 MB）、`investment-os.pid`、
++`data/backups/…db`、`data/exports/…zip` 全部移出。空目录 `data/backups`、`data/exports` 删除（仅目录）。
++**保留** `data/fixtures/offline_quotes.csv`（随程序发布的只读素材，不是用户数据）。
++
++### 3.3 代码：把正式账本位置收敛为唯一常量
++
++`investment_os/config.py` 新增 `APP_DATA_DIR`，`database_path` 默认值从 `ROOT/data/…` 改为
++`APP_DATA_DIR/data/investment_os.db`；同时派生 `backups_dir`、`exports_dir`。
++`INVESTMENT_OS_DATA_DIR` / `INVESTMENT_OS_DB` 两个环境变量仍可覆盖（测试与开发端靠它们隔离）。
++
++连带改为写入 `settings.backups_dir` / `settings.exports_dir`（此前是 `ROOT/data/…`）：
++`investment_os/cli.py`（backup / export）、`investment_os/ui/app.py`（导出包、备份、恢复前备份）。
++
++`investment_os/api/__main__.py` 的默认账本路径**保持不变**（本来就指向正确位置），
++只补了交叉引用注释，明确与 `config.py` 的同步关系——该模块刻意不 import `config`，
++因为冻结的 Sidecar 必须只依赖 stdlib + FastAPI/uvicorn，而 `config` 会拉进 python-dotenv。
++
++## 4. 备份位置（回滚用）
++
++```
++~/Desktop/InvestmentOS_backups/20261013-ledger-home/
++├── manifest.json                        # 全部哈希、行数、时间、动作清单
++├── snapshots/{project,app-support,app-support-dev}/investment_os.db   # 一致性快照
++└── retired-from-project/data/…          # 原文件按字节移出（含 18 MB 旧日志）
++```
++
++## 5. 迁移后验证（实跑）
++
++| 检查项 | 结果 |
++|---|---|
++| 项目目录内已无任何 `.db` | 通过（`data/` 只剩 `fixtures/`） |
++| 正式账本可读 | 通过 |
++| 已确认总资产 | **¥40,561.10**（与迁移前一致，未变） |
++| 持仓 | `000538` 100 @ 5140.00；`159516` 7900 @ 4913.80；`159567` 44400 @ 30147.60 |
++| 账户数 / 观察池 | 1 / 8 |
++| 随软件发布的冻结服务自检 | `{"ok": true, "accounts": 1, "holdings": 3, "watchlist": 8, "positions_valued": 3}` |
++| 桌面软件启动后 Sidecar 实际参数 | `--db .../com.investmentos.desktop/data/investment_os.db`（即正式账本） |
++| Python 测试 | 32 passed, 1 skipped |
++
++## 6. 回滚方式
++
++任一步都可逆，且**不需要**改代码回滚：
++
++```bash
++# 1) 把项目内的账本放回去（可选，仅当需要恢复旧布局）
++cp -R ~/Desktop/InvestmentOS_backups/20261013-ledger-home/retired-from-project/data/investment_os.db \
++      "/Users/c0437/Desktop/Investment OS/data/"
++
++# 2) 恢复代码默认值
++git checkout investment_os/config.py investment_os/cli.py investment_os/ui/app.py
++
++# 3) 若正式账本被写坏：用快照覆盖（先确认已停止所有进程）
++cp ~/Desktop/InvestmentOS_backups/20261013-ledger-home/snapshots/app-support/investment_os.db \
++   ~/Library/Application\ Support/com.investmentos.desktop/data/investment_os.db
++```
++
++## 7. 遗留问题
++
++- **`app-support-dev`（C）刻意保留为独立账本**：它是开发端到端测试的隔离库，不属于"副本"。
++  若后续把测试也指向正式库，测试将污染正式数据——**不要这么做**。
++- **`.gitignore` 仍写着 `data/*.db` / `data/backups/` 等条目**，现已无实际作用，但
++  `tests/test_seed_and_security.py` 会断言该文件包含 `data/*.db`，因此**不修改**。
++- **无 schema 变更**：本次没有动表结构，`is_demo` 字段的缺失（R-1 根源）留待后续单独任务。
+diff --git a/frontend/package.json b/frontend/package.json
+index 41f780c..48a312c 100644
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -9,6 +9,7 @@
+     "build": "tsc --noEmit && vite build && node scripts/inline-build.mjs",
+     "preview": "vite preview --host 127.0.0.1 --port 4173",
+     "typecheck": "tsc --noEmit",
++    "test": "TZ=Asia/Shanghai node --experimental-strip-types --test tests/*.test.ts",
+     "capture": "node scripts/capture-screenshots.mjs"
+   },
+   "dependencies": {
+diff --git a/frontend/tests/format.test.ts b/frontend/tests/format.test.ts
+new file mode 100644
+index 0000000..e0aaf25
+--- /dev/null
++++ b/frontend/tests/format.test.ts
+@@ -0,0 +1,126 @@
++/**
++ * Pure-function tests for the formatting layer.
++ *
++ * The rule under guard is the project's hardest constraint: **an unknown value is never
++ * turned into a number**. `formatMoney(null)` must print the em-dash placeholder, never
++ * `¥0.00`; a missing timestamp must print the em-dash, never "刚刚". If someone "fixes" a
++ * blank cell by defaulting to zero, these tests go red.
++ *
++ * Runs on the Node built-in test runner with native type stripping — no test framework is
++ * added to the project. Deliberately placed outside `tsconfig.json`'s `include` so the
++ * production `npm run typecheck` gate is unaffected by the missing @types/node.
++ *
++ *   npm run test
++ */
++
++import assert from "node:assert/strict";
++import { describe, it } from "node:test";
++
++import {
++  EM_DASH,
++  UNKNOWN,
++  formatDate,
++  formatDateTime,
++  formatMoney,
++  formatMoneyCompact,
++  formatNumber,
++  formatPercent,
++  formatQuantity,
++  formatSignedPercent,
++  relativeFrom,
++} from "../src/lib/format.ts";
++
++describe("unknown values never become numbers", () => {
++  const unknown = [null, undefined, NaN] as const;
++
++  it("formatMoney shows the em-dash, never ¥0.00", () => {
++    for (const value of unknown) assert.equal(formatMoney(value), EM_DASH);
++  });
++
++  it("formatMoneyCompact shows the em-dash", () => {
++    for (const value of unknown) assert.equal(formatMoneyCompact(value), EM_DASH);
++  });
++
++  it("formatNumber / formatQuantity / formatPercent show the em-dash", () => {
++    for (const value of unknown) {
++      assert.equal(formatNumber(value), EM_DASH);
++      assert.equal(formatQuantity(value), EM_DASH);
++      assert.equal(formatPercent(value), EM_DASH);
++      assert.equal(formatSignedPercent(value), EM_DASH);
++    }
++  });
++
++  it("a zero is a real value and is still printed", () => {
++    assert.equal(formatMoney(0), "¥0.00");
++    assert.equal(formatPercent(0), "0.0%");
++  });
++});
++
++describe("money", () => {
++  it("puts the sign before the currency symbol", () => {
++    assert.equal(formatMoney(-1776.47), "-¥1,776.47");
++    assert.equal(formatMoney(30561.1), "¥30,561.10");
++  });
++
++  it("keeps two decimals on a whole number", () => {
++    assert.equal(formatMoney(359.7), "¥359.70");
++  });
++
++  it("compacts to 万 above 10,000 and 亿 above 100,000,000", () => {
++    assert.equal(formatMoneyCompact(40610), "¥4.06万");
++    assert.equal(formatMoneyCompact(123_456_789), "¥1.23亿");
++    assert.equal(formatMoneyCompact(-40610), "-¥4.06万");
++  });
++});
++
++describe("percentages follow the A-share sign convention", () => {
++  it("signed form always carries an explicit + for gains", () => {
++    assert.equal(formatSignedPercent(0.0123), "+1.23%");
++    assert.equal(formatSignedPercent(-0.0456), "-4.56%");
++  });
++
++  it("unsigned form has no stray sign", () => {
++    assert.equal(formatPercent(0.1234, 1), "12.3%");
++    assert.equal(formatPercent(-0.1234, 1), "-12.3%");
++  });
++});
++
++describe("timestamps", () => {
++  // Pinned to Asia/Shanghai by the `test` script: the app formats *local* time for a
++  // GMT+8 user, so these assertions would otherwise depend on the machine's timezone.
++  it("formats an ISO instant to the minute", () => {
++    assert.equal(formatDateTime("2026-10-09T18:10:00+08:00"), "2026-10-09 18:10");
++    assert.equal(formatDate("2026-10-09T18:10:00+08:00"), "2026-10-09");
++  });
++
++  it("an unparseable or missing timestamp is not a time", () => {
++    assert.equal(formatDateTime(null), EM_DASH);
++    assert.equal(formatDateTime(""), EM_DASH);
++    assert.equal(formatDateTime("not-a-date"), EM_DASH);
++    assert.equal(formatDate(undefined), EM_DASH);
++  });
++
++  it("a missing timestamp is never described as 刚刚", () => {
++    assert.equal(relativeFrom(null), "时间未知");
++    assert.equal(relativeFrom("nonsense"), "时间未知");
++  });
++
++  it("relative age is expressed in Chinese units, including the rounding boundaries", () => {
++    const now = new Date("2026-10-13T12:00:00+08:00");
++    // Math.round is applied to whole minutes, so the 刚刚/分钟 boundary sits at 30s.
++    assert.equal(relativeFrom("2026-10-13T11:59:40+08:00", now), "刚刚");
++    assert.equal(relativeFrom("2026-10-13T11:59:20+08:00", now), "1 分钟前");
++    assert.equal(relativeFrom("2026-10-13T11:30:00+08:00", now), "30 分钟前");
++    // Boundary between hours and days sits at 48h.
++    assert.equal(relativeFrom("2026-10-13T09:00:00+08:00", now), "3 小时前");
++    assert.equal(relativeFrom("2026-10-11T13:00:00+08:00", now), "47 小时前");
++    assert.equal(relativeFrom("2026-10-11T12:00:00+08:00", now), "2 天前");
++  });
++});
++
++describe("sentinel labels stay stable", () => {
++  it("em dash and 未知 are the shared placeholders", () => {
++    assert.equal(EM_DASH, "—");
++    assert.equal(UNKNOWN, "未知");
++  });
++});
+diff --git a/investment_os/api/__main__.py b/investment_os/api/__main__.py
+index 59cab7a..4ea9253 100644
+--- a/investment_os/api/__main__.py
++++ b/investment_os/api/__main__.py
+@@ -18,6 +18,11 @@ import socket
+ import sys
+ from pathlib import Path
+ 
++# Canonical ledger location. Kept in sync with `investment_os/config.py:APP_DATA_DIR`
++# (design-brief-desktop/07 §1: official SQLite lives under Application Support).
++# This module deliberately does NOT import `config`, because the frozen sidecar must stay
++# on stdlib + FastAPI/uvicorn only and `config` pulls in python-dotenv. If you change the
++# location, change both places.
+ DEFAULT_DB = Path(
+     os.environ.get(
+         "INVESTMENT_OS_DB",
+diff --git a/investment_os/api/desktop.py b/investment_os/api/desktop.py
+index 4c6288a..1f47ad3 100644
+--- a/investment_os/api/desktop.py
++++ b/investment_os/api/desktop.py
+@@ -24,14 +24,11 @@ from fastapi.middleware.cors import CORSMiddleware
+ from fastapi.responses import JSONResponse
+ 
+ from investment_os.portfolio.calculator import calculate_portfolio
++from investment_os.storage.quote_quality import is_demo_source, newest_verified_quotes
+ from investment_os.storage.repository import Repository
+ 
+ # ----------------------------------------------------------------- conventions
+ 
+-# Any quote row whose source matches one of these markers is treated as demo/offline
+-# data and is never allowed into a valuation.
+-DEMO_SOURCE_MARKERS = ("demo", "fixture", "offline")
+-
+ # Origins a real desktop webview may use. Anything else is rejected outright.
+ ALLOWED_ORIGINS = {
+     "tauri://localhost",
+@@ -47,11 +44,6 @@ def _now_iso() -> str:
+     return datetime.now().astimezone().isoformat(timespec="seconds")
+ 
+ 
+-def _is_demo_source(source: str | None) -> bool:
+-    text = (source or "").lower()
+-    return any(marker in text for marker in DEMO_SOURCE_MARKERS)
+-
+-
+ def _asset_type_of(symbol: str, market: str | None) -> str:
+     if (market or "").upper() == "ETF":
+         return "etf"
+@@ -73,7 +65,8 @@ def verified_quotes(repo: Repository) -> dict[str, dict[str, Any]]:
+     """Return, per symbol, the newest *non-demo* quote at that symbol's latest date.
+ 
+     Mirrors ``Repository.latest_quotes()`` but drops offline/demo sources so a
+-    fixture price can never become a valuation input.
++    fixture price can never become a valuation input. The filtering rule itself lives in
++    ``investment_os.storage.quote_quality`` so it can be unit-tested without FastAPI.
+     """
+     rows = repo.query(
+         """SELECT q.* FROM quotes_daily q JOIN (
+@@ -81,14 +74,7 @@ def verified_quotes(repo: Repository) -> dict[str, dict[str, Any]]:
+            ) latest ON latest.symbol = q.symbol AND latest.data_date = q.data_date
+            ORDER BY q.symbol, q.fetched_at DESC"""
+     )
+-    picked: dict[str, dict[str, Any]] = {}
+-    for row in rows:
+-        if _is_demo_source(row.get("source")):
+-            continue
+-        current = picked.get(row["symbol"])
+-        if current is None or str(row.get("fetched_at") or "") > str(current.get("fetched_at") or ""):
+-            picked[row["symbol"]] = row
+-    return picked
++    return newest_verified_quotes(rows)
+ 
+ 
+ def _prov(kind: str, label: str, *, source_ref: str | None = None, as_of: str | None = None,
+diff --git a/investment_os/cli.py b/investment_os/cli.py
+index 9bd684f..454b892 100644
+--- a/investment_os/cli.py
++++ b/investment_os/cli.py
+@@ -54,10 +54,10 @@ def main() -> None:
+         return
+     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+     if args.command == "backup":
+-        target = args.output or ROOT / "data" / "backups" / f"investment-os-{stamp}.db"
++        target = args.output or settings.backups_dir / f"investment-os-{stamp}.db"
+         print(repo.backup(target))
+     elif args.command == "export":
+-        target = args.output or ROOT / "data" / "exports" / f"investment-os-{stamp}.zip"
++        target = args.output or settings.exports_dir / f"investment-os-{stamp}.zip"
+         print(repo.export_zip(target))
+ 
+ 
+diff --git a/investment_os/config.py b/investment_os/config.py
+index 1a93e0f..cf3e7a2 100644
+--- a/investment_os/config.py
++++ b/investment_os/config.py
+@@ -9,10 +9,29 @@ from dotenv import load_dotenv
+ ROOT = Path(__file__).resolve().parents[1]
+ load_dotenv(ROOT / ".env")
+ 
++# Canonical location for *user data*: the real ledger, its backups and its exports.
++#
++# design-brief-desktop/07 §1 requires the official SQLite file to live under the macOS
++# user Application Support directory, and explicitly forbids keeping user data in the
++# working directory or inside the app bundle. Every writer (Streamlit, CLI) and the
++# desktop read-only bridge must therefore resolve to this one path, so the project never
++# grows a second, quietly diverging copy of the ledger.
++#
++# `INVESTMENT_OS_DATA_DIR` relocates the whole tree (used by tests and by the isolated
++# desktop-dev harness); `INVESTMENT_OS_DB` overrides only the ledger file.
++APP_DATA_DIR = Path(
++    os.getenv(
++        "INVESTMENT_OS_DATA_DIR",
++        Path.home() / "Library" / "Application Support" / "com.investmentos.desktop",
++    )
++)
++
+ 
+ @dataclass(frozen=True)
+ class Settings:
+-    database_path: Path = Path(os.getenv("INVESTMENT_OS_DB", ROOT / "data" / "investment_os.db"))
++    database_path: Path = Path(os.getenv("INVESTMENT_OS_DB", APP_DATA_DIR / "data" / "investment_os.db"))
++    backups_dir: Path = APP_DATA_DIR / "backups"
++    exports_dir: Path = APP_DATA_DIR / "exports"
+     quote_provider: str = os.getenv("QUOTE_PROVIDER", "akshare")
+     quote_stale_after_days: int = int(os.getenv("QUOTE_STALE_AFTER_DAYS", "4"))
+     ai_api_key: str = os.getenv("AI_API_KEY", "")
+diff --git a/investment_os/storage/quote_quality.py b/investment_os/storage/quote_quality.py
+new file mode 100644
+index 0000000..b724f21
+--- /dev/null
++++ b/investment_os/storage/quote_quality.py
+@@ -0,0 +1,42 @@
++"""Quote-provenance guard: a demo/offline price must never become a valuation.
++
++This is the read-boundary half of the R-1 data-trust fix (see
++``docs/V3_00_BASELINE.md`` BLOCKER-1). ``quotes_daily`` has no ``is_demo`` column, so the
++only available signal is the ``source`` string written by the Provider. Until the schema
++carries an explicit flag, that string check IS the safety boundary — which is why it lives
++in one place, and why it has a dedicated regression test.
++
++Deliberately stdlib-only: the rule must be unit-testable in the main test environment,
++which does not install the desktop (FastAPI) dependency set.
++"""
++
++from __future__ import annotations
++
++from typing import Any, Iterable, Mapping
++
++# A quote row whose source contains any of these markers is demo/offline data.
++DEMO_SOURCE_MARKERS: tuple[str, ...] = ("demo", "fixture", "offline")
++
++
++def is_demo_source(source: str | None) -> bool:
++    """True when ``source`` marks the row as demo/offline rather than market data."""
++    text = (source or "").lower()
++    return any(marker in text for marker in DEMO_SOURCE_MARKERS)
++
++
++def newest_verified_quotes(rows: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
++    """Pick the newest *non-demo* row per symbol from a latest-date-filtered row set.
++
++    ``rows`` is expected to be newest-first per symbol (as returned by the ``quotes_daily``
++    join in the desktop adapter). A demo row never wins, even when it is the newest one and
++    even when it is the only row for that symbol.
++    """
++    picked: dict[str, dict[str, Any]] = {}
++    for row in rows:
++        if is_demo_source(row.get("source")):
++            continue
++        symbol = row["symbol"]
++        current = picked.get(symbol)
++        if current is None or str(row.get("fetched_at") or "") > str(current.get("fetched_at") or ""):
++            picked[symbol] = dict(row)
++    return picked
+diff --git a/investment_os/ui/app.py b/investment_os/ui/app.py
+index 7403e0b..8484874 100644
+--- a/investment_os/ui/app.py
++++ b/investment_os/ui/app.py
+@@ -409,7 +409,7 @@ def render_settings() -> None:
+ 
+     st.subheader("本地数据导出与备份")
+     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+-    export_path = ROOT / "data" / "exports" / f"investment-os-{stamp}.zip"
++    export_path = settings.exports_dir / f"investment-os-{stamp}.zip"
+     if st.button("生成全部 CSV 导出包"):
+         repo.export_zip(export_path)
+         st.session_state["export_path"] = str(export_path)
+@@ -417,7 +417,7 @@ def render_settings() -> None:
+         path = Path(st.session_state["export_path"])
+         if path.exists():
+             st.download_button("下载导出包", path.read_bytes(), file_name=path.name, mime="application/zip")
+-    backup_path = ROOT / "data" / "backups" / f"investment-os-{stamp}.db"
++    backup_path = settings.backups_dir / f"investment-os-{stamp}.db"
+     if st.button("创建本地数据库备份"):
+         repo.backup(backup_path)
+         st.success(f"已备份到 {backup_path}")
+@@ -428,7 +428,7 @@ def render_settings() -> None:
+             handle.write(uploaded.getvalue())
+             temp_path = Path(handle.name)
+         try:
+-            repo.backup(ROOT / "data" / "backups" / f"pre-restore-{stamp}.db")
++            repo.backup(settings.backups_dir / f"pre-restore-{stamp}.db")
+             repo.restore(temp_path)
+             st.success("恢复完成；恢复前版本已自动备份。")
+             st.rerun()
+diff --git a/launcher/InvestmentOSLauncher b/launcher/InvestmentOSLauncher
+index 2a37a67..0db2bec 100755
+--- a/launcher/InvestmentOSLauncher
++++ b/launcher/InvestmentOSLauncher
+@@ -1,32 +1,78 @@
+ #!/bin/zsh
++#
++# Investment OS — daily launcher (macOS double-click entry point).
++#
++# Starts the local Streamlit workspace against the ONE canonical ledger and opens the
++# browser. Everything the user generates (ledger, backups, exports, log, pid) lives under
++# the macOS Application Support directory — never in the project working directory and
++# never inside this .app. See design-brief-desktop/07 §1.
++#
++# Split of responsibilities with the desktop shell (Investment OS.app, Tauri):
++#   * this launcher -> the Streamlit maintenance workspace;
++#   * the Tauri app -> the read-only research workspace.
++# Both read/write the same single ledger file below.
+ 
+ set -u
+ 
+-PROJECT_DIR="$HOME/Library/Application Support/Investment OS"
++# --- project location -------------------------------------------------------
++# `$INVESTMENT_OS_PROJECT_DIR` overrides; otherwise the standard Desktop location so the
++# entry point keeps working even if this .app is moved (e.g. copied into /Applications).
++PROJECT_DIR="${INVESTMENT_OS_PROJECT_DIR:-$HOME/Desktop/Investment OS}"
++
+ PYTHON="$PROJECT_DIR/.venv/bin/python"
+ APP_FILE="$PROJECT_DIR/app.py"
+-DATA_DIR="$PROJECT_DIR/data"
+-PID_FILE="$DATA_DIR/investment-os.pid"
+-LOG_FILE="$DATA_DIR/investment-os.log"
++
++# --- user data location (must match investment_os/config.py:APP_DATA_DIR) ---
++APP_DATA_DIR="${INVESTMENT_OS_DATA_DIR:-$HOME/Library/Application Support/com.investmentos.desktop}"
++LEDGER="$APP_DATA_DIR/data/investment_os.db"
++LOG_DIR="$APP_DATA_DIR/logs"
++LOG_FILE="$LOG_DIR/streamlit.log"
++PID_FILE="$APP_DATA_DIR/streamlit.pid"
++LOG_MAX_BYTES=5000000          # keep one rotated generation, cap the live log at ~5 MB
++
+ PORT=8501
+-URL="http://localhost:$PORT"
++HOST=127.0.0.1                 # loopback only: never expose the ledger to the LAN
++URL="http://$HOST:$PORT"
+ 
+ show_error() {
+   /usr/bin/osascript -e "display dialog \"$1\" with title \"Investment OS\" buttons {\"知道了\"} default button \"知道了\" with icon stop"
+ }
+ 
+-if [[ ! -x "$PYTHON" || ! -f "$APP_FILE" ]]; then
+-  show_error "找不到 Investment OS 本地运行环境。请把这个提示交给 Codex 排查。"
++# --- preconditions, each with an actionable message -------------------------
++if [[ ! -x "$PYTHON" ]]; then
++  show_error "找不到项目自带的 Python 环境：\n$PYTHON\n\n项目目录：$PROJECT_DIR\n如果项目被移动或改名，请把这句话交给 Codex。"
++  exit 1
++fi
++
++if [[ ! -f "$APP_FILE" ]]; then
++  show_error "找不到程序入口：\n$APP_FILE\n\n项目目录：$PROJECT_DIR\n如果项目被移动或改名，请把这句话交给 Codex。"
++  exit 1
++fi
++
++if [[ ! -f "$LEDGER" ]]; then
++  show_error "找不到正式账本：\n$LEDGER\n\n为避免生成一个空的假账本，已中止启动。请先恢复备份（备份目录：$APP_DATA_DIR/backups）。"
++  exit 1
++fi
++
++# Functional self-check: does that interpreter actually RUN?
++#
++# A plain `-x` test is not enough. macOS protects the Desktop folder, so a freshly
++# launched app can stat the interpreter yet still be refused permission to read
++# `.venv/pyvenv.cfg` — Python then dies with a bare "Fatal Python error:
++# init_import_site" that tells the owner nothing. Run it once and show the real reason.
++if ! PYOUT="$("$PYTHON" -c 'import sys; print(sys.version.split()[0])' 2>&1)"; then
++  show_error "项目自带的 Python 无法启动。\n\n原因：\n$PYOUT\n\n若上面提到 .venv/pyvenv.cfg 或 Operation not permitted：\n请在「系统设置 → 隐私与安全性 → 文件与文件夹」中，允许「启动 Investment OS」访问「桌面文件夹」，然后重新双击。\n\n日志：$LOG_FILE"
+   exit 1
+ fi
+ 
+-/bin/mkdir -p "$DATA_DIR"
++/bin/mkdir -p "$LOG_DIR"
+ 
++# --- already running? open the existing window instead of a second server ---
+ if [[ -f "$PID_FILE" ]]; then
+   EXISTING_PID="$(/bin/cat "$PID_FILE" 2>/dev/null || true)"
+   if [[ "$EXISTING_PID" == <-> ]] && /bin/kill -0 "$EXISTING_PID" 2>/dev/null; then
+     EXISTING_COMMAND="$(/bin/ps -p "$EXISTING_PID" -o command= 2>/dev/null || true)"
+-    if [[ "$EXISTING_COMMAND" == *"$PROJECT_DIR/app.py"* ]]; then
++    if [[ "$EXISTING_COMMAND" == *"$APP_FILE"* ]]; then
+       /usr/bin/open "$URL"
+       exit 0
+     fi
+@@ -34,17 +80,30 @@ if [[ -f "$PID_FILE" ]]; then
+   /bin/rm -f "$PID_FILE"
+ fi
+ 
++# --- port guard: refuse to start on top of something we do not own ----------
+ if /usr/sbin/lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then
+-  show_error "本机端口 $PORT 已被其他程序占用，Investment OS 无法启动。"
++  show_error "本机端口 $PORT 已被其他程序占用，Investment OS 无法启动。\n\n请先关闭占用该端口的程序；排查命令：\nlsof -nP -iTCP:$PORT -sTCP:LISTEN"
+   exit 1
+ fi
+ 
++# --- log rotation: the live log never grows past ~5 MB ----------------------
++if [[ -f "$LOG_FILE" ]]; then
++  LOG_SIZE="$(/usr/bin/stat -f%z "$LOG_FILE" 2>/dev/null || print 0)"
++  if [[ "$LOG_SIZE" == <-> ]] && (( LOG_SIZE > LOG_MAX_BYTES )); then
++    /bin/mv -f "$LOG_FILE" "$LOG_FILE.1"
++  fi
++fi
++
++# --- start -----------------------------------------------------------------
+ cd "$PROJECT_DIR" || exit 1
++# Pin the ledger explicitly so the app can never fall back to cwd-relative defaults.
++export INVESTMENT_OS_DB="$LEDGER"
+ /usr/bin/nohup "$PYTHON" -m streamlit run "$APP_FILE" \
+   --server.headless true \
++  --server.address "$HOST" \
+   --server.port "$PORT" \
+   --browser.gatherUsageStats false \
+-  >"$LOG_FILE" 2>&1 &
++  >>"$LOG_FILE" 2>&1 &
+ SERVER_PID=$!
+ print -r -- "$SERVER_PID" > "$PID_FILE"
+ 
+@@ -58,6 +117,5 @@ done
+ 
+ /bin/kill "$SERVER_PID" 2>/dev/null || true
+ /bin/rm -f "$PID_FILE"
+-show_error "启动超时。请把项目 data/investment-os.log 交给 Codex 排查。"
++show_error "启动超时。日志：$LOG_FILE\n请把该文件交给 Codex 排查。"
+ exit 1
+-
+diff --git a/tests/test_demo_quote_guard.py b/tests/test_demo_quote_guard.py
+new file mode 100644
+index 0000000..96c58f3
+--- /dev/null
++++ b/tests/test_demo_quote_guard.py
+@@ -0,0 +1,140 @@
++"""R-1 回归：演示/离线价格永远不得进入正式估值。
++
++背景（已核实，非假设）：`quotes_daily` 表没有 `is_demo` 字段，唯一可用的信号是 Provider
++写进 `source` 的字符串。正式账本里此刻就躺着 8 条 `offline_demo_fixture` 报价，且与真实的
++AKShare 报价落在**同一个交易日**上（例如 600519 演示价 1550 vs 真实价 1263）。
++
++因此 `investment_os/storage/quote_quality.py` 里那个字符串判断，就是"假价格"与"真估值"之间
++唯一的一道门。本文件把这道门钉住：谁删掉它，测试就会红。
++
++注：桌面适配器 `investment_os/api/desktop.py` 也复用同一份规则；该模块依赖 fastapi，本环境
++未安装，故相关断言用 importorskip 保护（见文件末尾）。
++"""
++
++from __future__ import annotations
++
++from datetime import date
++
++import pytest
++
++from investment_os.portfolio.calculator import calculate_portfolio
++from investment_os.seed import seed_database
++from investment_os.storage.quote_quality import is_demo_source, newest_verified_quotes
++
++# 取自正式账本里实际出现过的 source 值（见 README §11）。
++REAL_SOURCES = (
++    "AKShare/Eastmoney",
++    "AKShare/Tencent A-share",
++    "AKShare/Tencent ETF",
++    "broker_screenshot_user_supplied",
++)
++
++DEMO_SOURCES = (
++    "offline_demo_fixture",
++    "demo",
++    "local_fixture",
++    "OFFLINE",
++    "DemoFixture",
++    "offline",  # `refresh --offline` 写入的 provider 名片段
++)
++
++
++def _quote(symbol: str, close: float, source: str, *, fetched_at: str, data_date: str = "2026-10-09") -> dict:
++    return {
++        "symbol": symbol, "market": "CN", "data_date": data_date, "close": close,
++        "previous_close": None, "currency": "CNY", "source": source, "fetched_at": fetched_at,
++    }
++
++
++# ------------------------------------------------------------------ 来源判定
++
++@pytest.mark.parametrize("source", REAL_SOURCES)
++def test_real_sources_are_not_flagged(source):
++    assert is_demo_source(source) is False
++
++
++@pytest.mark.parametrize("source", DEMO_SOURCES)
++def test_demo_sources_are_flagged(source):
++    assert is_demo_source(source) is True
++
++
++def test_missing_source_is_not_demo():
++    assert is_demo_source(None) is False
++    assert is_demo_source("") is False
++
++
++# ------------------------------------------------- 挑选逻辑（最新一条不能是演示价）
++
++def test_newest_demo_row_never_beats_an_older_real_row():
++    """离线回退会写入更新的 fetched_at —— 这是最真实的污染路径。"""
++    rows = [
++        _quote("000538", 51.4, "AKShare/Tencent A-share", fetched_at="2026-10-09T09:00:00Z"),
++        _quote("000538", 999.0, "offline_demo_fixture", fetched_at="2026-10-13T09:00:00Z"),
++    ]
++    picked = newest_verified_quotes(rows)
++    assert picked["000538"]["close"] == 51.4
++    assert picked["000538"]["source"] == "AKShare/Tencent A-share"
++
++
++def test_newest_real_row_wins_among_several_real_sources():
++    rows = [
++        _quote("159516", 0.622, "AKShare/Tencent ETF", fetched_at="2026-10-09T08:00:00Z"),
++        _quote("159516", 0.630, "AKShare/Eastmoney", fetched_at="2026-10-09T10:00:00Z"),
++        _quote("159516", 0.622, "offline_demo_fixture", fetched_at="2026-10-09T09:00:00Z"),
++    ]
++    picked = newest_verified_quotes(rows)
++    assert picked["159516"]["close"] == 0.630
++    assert picked["159516"]["source"] == "AKShare/Eastmoney"
++
++
++def test_symbol_with_only_demo_rows_stays_unvalued():
++    picked = newest_verified_quotes(
++        [_quote("600519", 1550.0, "offline_demo_fixture", fetched_at="2026-10-13T09:00:00Z")]
++    )
++    assert picked == {}
++
++
++# ------------------------------------------------------- 端到端：不能改变真实市值
++
++def test_demo_price_cannot_move_a_real_portfolio_value(repo):
++    seed_database(repo)
++    before = {p["symbol"]: p for p in calculate_portfolio(repo)["positions"]}
++    assert before["159516"]["basis"] == "historical_snapshot"
++    assert before["159516"]["market_value"] == pytest.approx(4_913.80)
++
++    # 一条明显偏离的离线回退价，带着更新的抓取时间落到同一个交易日。
++    repo.upsert_quote(_quote("159516", 0.90, "offline_demo_fixture", fetched_at="2026-10-13T09:00:00Z"))
++
++    # 存储层照样把它交出来 —— 说明这道门不在数据库里，只在读取边界。
++    assert {q["symbol"]: q for q in repo.latest_quotes()}["159516"]["close"] == 0.90
++
++    as_of = date(2026, 10, 13)
++
++    # 不做过滤的话，它会真的改掉市值。这条断言是护栏的"承重证明"：
++    # 如果有人删掉过滤，前面的断言就变得毫无意义，而这一条会红。
++    naive = {p["symbol"]: p for p in calculate_portfolio(repo, as_of=as_of)["positions"]}
++    assert naive["159516"]["basis"] == "latest_quote"
++    assert naive["159516"]["market_value"] == pytest.approx(0.90 * 7_900)
++
++    # 桌面接口实际走的是这条路径：价格被丢掉，持仓退回截图基线。
++    guarded = calculate_portfolio(
++        repo, as_of=as_of, quotes_override=newest_verified_quotes(repo.latest_quotes())
++    )
++    position = {p["symbol"]: p for p in guarded["positions"]}["159516"]
++    assert position["basis"] == "historical_snapshot"
++    assert position["market_value"] == pytest.approx(4_913.80)
++
++
++# ------------------------------------------------------------ 桌面适配器复用同一道门
++
++def test_desktop_adapter_shares_the_single_guard(repo):
++    """护栏只有一份实现；适配器不得再抄一份自己的 marker 列表。"""
++    desktop = pytest.importorskip(
++        "investment_os.api.desktop", reason="桌面桥依赖 fastapi，当前环境未安装"
++    )
++    assert not hasattr(desktop, "_is_demo_source"), "过滤规则应只在 quote_quality 里实现一次"
++
++    repo.upsert_quote(_quote("000538", 51.4, "AKShare/Tencent A-share", fetched_at="2026-10-09T09:00:00Z"))
++    repo.upsert_quote(_quote("000538", 999.0, "offline_demo_fixture", fetched_at="2026-10-13T09:00:00Z"))
++
++    assert desktop.verified_quotes(repo)["000538"]["source"] == "AKShare/Tencent A-share"

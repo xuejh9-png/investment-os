@@ -1,0 +1,28 @@
+### Python 测试
+....................s............                                        [100%]
+32 passed, 1 skipped in 8.09s
+
+### compileall
+0 errors
+
+### 前端纯函数测试
+1..5
+# tests 14
+# suites 5
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 172.620708
+
+### 前端类型检查
+> investment-os-frontend@3.0.0-prototype typecheck
+> tsc --noEmit
+
+
+### 冻结服务对正式账本自检
+{"db_path": "/Users/c0437/Library/Application Support/com.investmentos.desktop/data/investment_os.db", "db_exists": true, "ok": true, "accounts": 1, "holdings": 3, "watchlist": 8, "positions_valued": 3}
+
+### 账本内容指纹（三份快照）
+canonical(正式) content_sha256= 6b8f0002f70f1d2b009c14682131ed8f integrity= ok

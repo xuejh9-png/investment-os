@@ -9,6 +9,45 @@
 
 ---
 
+## 0. 怎么把这份文件交给 Codex（负责人照做即可）
+
+**前提**：让 Codex 打开**这个仓库**（工作目录 = `/Users/c0437/Desktop/Investment OS`）。
+本文件与配套 patch 都已在 `0184d87` 提交里，Codex 用 `git` 就能读到，不需要额外打包。
+仓库根目录的 `AGENTS.md` 是**项目开发红线**，Codex 会自动读取并受其约束。
+
+**然后直接把下面这段话复制给它**：
+
+```text
+你在这个仓库里做一次独立代码审查。不要修改任何文件，只输出审查结论。
+
+仓库：/Users/c0437/Desktop/Investment OS
+审查范围：commit d4821b5 到 0184d87（共 5 个提交）
+
+先读这三个文件：
+1. docs/DESKTOP_03_CODEX_REVIEW.md — 审查请求，以及需要你回答的 Q1–Q7
+2. AGENTS.md — 本项目的开发红线，你的结论必须与之一致
+3. CURRENT_TASK.md — 任务记录与遗留问题池（L-1 ~ L-16）
+
+然后自己执行 git diff d4821b5..HEAD 查看全部改动。
+（artifacts/codex-review/changes.patch 是同一份 diff 的副本；若你无法执行 git，就直接读它。
+  artifacts/codex-review/evidence.txt 是实测证据输出。）
+
+要求：
+- 逐条回答 Q1–Q7。每条给出：结论 / 依据（文件:行号）/ 风险等级 / 建议改法。
+- Q1（账本文件缺失时会静默建一个空账本）与 Q2（演示价过滤的选择语义）必须给出明确判断，不要含糊其辞。
+- 如果你发现请求书里没列到的问题，单独写一节「额外发现」。
+- 明确指出你认为我判断错误、过度设计、或改动风险过高的地方，不要客套。
+- 不要修改任何文件、不要提交。
+```
+
+**不需要**在提示词里重复项目背景：`.md` 里已经写全了。
+
+> 如果你用的是**网页版 Codex（不能访问本机文件）**，那就把这四个文件作为附件给它：
+> `docs/DESKTOP_03_CODEX_REVIEW.md`、`AGENTS.md`、`CURRENT_TASK.md`、
+> `artifacts/codex-review/changes.patch`，并把上面提示词里的"自己执行 git diff"改成"读附件里的 patch"。
+
+---
+
 ## 1. 配套文件
 
 | 文件 | 内容 |

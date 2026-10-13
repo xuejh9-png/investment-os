@@ -168,6 +168,11 @@ cd frontend && npm run test                                # 前端（Node 内�
 
 审查时提供给 Codex：`CURRENT_TASK.md` 任务块 + `git diff` + 实跑证据 + 明确的待质疑问题。
 
+> **待审项**：当前有一份已备好的独立审查请求 ——
+> [`docs/DESKTOP_03_CODEX_REVIEW.md`](docs/DESKTOP_03_CODEX_REVIEW.md)
+> （含 Q1–Q7 与"直接复制给 Codex 的提示词"，配套 diff 在 `artifacts/codex-review/`）。
+> 在你动手改 `config.py`、`storage/`、`api/` 或 `launcher/` 之前，先确认它的结论。
+
 ---
 
 ## 附：常用命令

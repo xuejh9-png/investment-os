@@ -54,10 +54,10 @@ def main() -> None:
         return
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     if args.command == "backup":
-        target = args.output or ROOT / "data" / "backups" / f"investment-os-{stamp}.db"
+        target = args.output or settings.backups_dir / f"investment-os-{stamp}.db"
         print(repo.backup(target))
     elif args.command == "export":
-        target = args.output or ROOT / "data" / "exports" / f"investment-os-{stamp}.zip"
+        target = args.output or settings.exports_dir / f"investment-os-{stamp}.zip"
         print(repo.export_zip(target))
 
 

@@ -409,7 +409,7 @@ def render_settings() -> None:
 
     st.subheader("本地数据导出与备份")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    export_path = ROOT / "data" / "exports" / f"investment-os-{stamp}.zip"
+    export_path = settings.exports_dir / f"investment-os-{stamp}.zip"
     if st.button("生成全部 CSV 导出包"):
         repo.export_zip(export_path)
         st.session_state["export_path"] = str(export_path)
@@ -417,7 +417,7 @@ def render_settings() -> None:
         path = Path(st.session_state["export_path"])
         if path.exists():
             st.download_button("下载导出包", path.read_bytes(), file_name=path.name, mime="application/zip")
-    backup_path = ROOT / "data" / "backups" / f"investment-os-{stamp}.db"
+    backup_path = settings.backups_dir / f"investment-os-{stamp}.db"
     if st.button("创建本地数据库备份"):
         repo.backup(backup_path)
         st.success(f"已备份到 {backup_path}")
@@ -428,7 +428,7 @@ def render_settings() -> None:
             handle.write(uploaded.getvalue())
             temp_path = Path(handle.name)
         try:
-            repo.backup(ROOT / "data" / "backups" / f"pre-restore-{stamp}.db")
+            repo.backup(settings.backups_dir / f"pre-restore-{stamp}.db")
             repo.restore(temp_path)
             st.success("恢复完成；恢复前版本已自动备份。")
             st.rerun()

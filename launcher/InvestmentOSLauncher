@@ -1,32 +1,78 @@
 #!/bin/zsh
+#
+# Investment OS — daily launcher (macOS double-click entry point).
+#
+# Starts the local Streamlit workspace against the ONE canonical ledger and opens the
+# browser. Everything the user generates (ledger, backups, exports, log, pid) lives under
+# the macOS Application Support directory — never in the project working directory and
+# never inside this .app. See design-brief-desktop/07 §1.
+#
+# Split of responsibilities with the desktop shell (Investment OS.app, Tauri):
+#   * this launcher -> the Streamlit maintenance workspace;
+#   * the Tauri app -> the read-only research workspace.
+# Both read/write the same single ledger file below.
 
 set -u
 
-PROJECT_DIR="$HOME/Library/Application Support/Investment OS"
+# --- project location -------------------------------------------------------
+# `$INVESTMENT_OS_PROJECT_DIR` overrides; otherwise the standard Desktop location so the
+# entry point keeps working even if this .app is moved (e.g. copied into /Applications).
+PROJECT_DIR="${INVESTMENT_OS_PROJECT_DIR:-$HOME/Desktop/Investment OS}"
+
 PYTHON="$PROJECT_DIR/.venv/bin/python"
 APP_FILE="$PROJECT_DIR/app.py"
-DATA_DIR="$PROJECT_DIR/data"
-PID_FILE="$DATA_DIR/investment-os.pid"
-LOG_FILE="$DATA_DIR/investment-os.log"
+
+# --- user data location (must match investment_os/config.py:APP_DATA_DIR) ---
+APP_DATA_DIR="${INVESTMENT_OS_DATA_DIR:-$HOME/Library/Application Support/com.investmentos.desktop}"
+LEDGER="$APP_DATA_DIR/data/investment_os.db"
+LOG_DIR="$APP_DATA_DIR/logs"
+LOG_FILE="$LOG_DIR/streamlit.log"
+PID_FILE="$APP_DATA_DIR/streamlit.pid"
+LOG_MAX_BYTES=5000000          # keep one rotated generation, cap the live log at ~5 MB
+
 PORT=8501
-URL="http://localhost:$PORT"
+HOST=127.0.0.1                 # loopback only: never expose the ledger to the LAN
+URL="http://$HOST:$PORT"
 
 show_error() {
   /usr/bin/osascript -e "display dialog \"$1\" with title \"Investment OS\" buttons {\"知道了\"} default button \"知道了\" with icon stop"
 }
 
-if [[ ! -x "$PYTHON" || ! -f "$APP_FILE" ]]; then
-  show_error "找不到 Investment OS 本地运行环境。请把这个提示交给 Codex 排查。"
+# --- preconditions, each with an actionable message -------------------------
+if [[ ! -x "$PYTHON" ]]; then
+  show_error "找不到项目自带的 Python 环境：\n$PYTHON\n\n项目目录：$PROJECT_DIR\n如果项目被移动或改名，请把这句话交给 Codex。"
   exit 1
 fi
 
-/bin/mkdir -p "$DATA_DIR"
+if [[ ! -f "$APP_FILE" ]]; then
+  show_error "找不到程序入口：\n$APP_FILE\n\n项目目录：$PROJECT_DIR\n如果项目被移动或改名，请把这句话交给 Codex。"
+  exit 1
+fi
 
+if [[ ! -f "$LEDGER" ]]; then
+  show_error "找不到正式账本：\n$LEDGER\n\n为避免生成一个空的假账本，已中止启动。请先恢复备份（备份目录：$APP_DATA_DIR/backups）。"
+  exit 1
+fi
+
+# Functional self-check: does that interpreter actually RUN?
+#
+# A plain `-x` test is not enough. macOS protects the Desktop folder, so a freshly
+# launched app can stat the interpreter yet still be refused permission to read
+# `.venv/pyvenv.cfg` — Python then dies with a bare "Fatal Python error:
+# init_import_site" that tells the owner nothing. Run it once and show the real reason.
+if ! PYOUT="$("$PYTHON" -c 'import sys; print(sys.version.split()[0])' 2>&1)"; then
+  show_error "项目自带的 Python 无法启动。\n\n原因：\n$PYOUT\n\n若上面提到 .venv/pyvenv.cfg 或 Operation not permitted：\n请在「系统设置 → 隐私与安全性 → 文件与文件夹」中，允许「启动 Investment OS」访问「桌面文件夹」，然后重新双击。\n\n日志：$LOG_FILE"
+  exit 1
+fi
+
+/bin/mkdir -p "$LOG_DIR"
+
+# --- already running? open the existing window instead of a second server ---
 if [[ -f "$PID_FILE" ]]; then
   EXISTING_PID="$(/bin/cat "$PID_FILE" 2>/dev/null || true)"
   if [[ "$EXISTING_PID" == <-> ]] && /bin/kill -0 "$EXISTING_PID" 2>/dev/null; then
     EXISTING_COMMAND="$(/bin/ps -p "$EXISTING_PID" -o command= 2>/dev/null || true)"
-    if [[ "$EXISTING_COMMAND" == *"$PROJECT_DIR/app.py"* ]]; then
+    if [[ "$EXISTING_COMMAND" == *"$APP_FILE"* ]]; then
       /usr/bin/open "$URL"
       exit 0
     fi
@@ -34,17 +80,30 @@ if [[ -f "$PID_FILE" ]]; then
   /bin/rm -f "$PID_FILE"
 fi
 
+# --- port guard: refuse to start on top of something we do not own ----------
 if /usr/sbin/lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then
-  show_error "本机端口 $PORT 已被其他程序占用，Investment OS 无法启动。"
+  show_error "本机端口 $PORT 已被其他程序占用，Investment OS 无法启动。\n\n请先关闭占用该端口的程序；排查命令：\nlsof -nP -iTCP:$PORT -sTCP:LISTEN"
   exit 1
 fi
 
+# --- log rotation: the live log never grows past ~5 MB ----------------------
+if [[ -f "$LOG_FILE" ]]; then
+  LOG_SIZE="$(/usr/bin/stat -f%z "$LOG_FILE" 2>/dev/null || print 0)"
+  if [[ "$LOG_SIZE" == <-> ]] && (( LOG_SIZE > LOG_MAX_BYTES )); then
+    /bin/mv -f "$LOG_FILE" "$LOG_FILE.1"
+  fi
+fi
+
+# --- start -----------------------------------------------------------------
 cd "$PROJECT_DIR" || exit 1
+# Pin the ledger explicitly so the app can never fall back to cwd-relative defaults.
+export INVESTMENT_OS_DB="$LEDGER"
 /usr/bin/nohup "$PYTHON" -m streamlit run "$APP_FILE" \
   --server.headless true \
+  --server.address "$HOST" \
   --server.port "$PORT" \
   --browser.gatherUsageStats false \
-  >"$LOG_FILE" 2>&1 &
+  >>"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
 print -r -- "$SERVER_PID" > "$PID_FILE"
 
@@ -58,6 +117,5 @@ done
 
 /bin/kill "$SERVER_PID" 2>/dev/null || true
 /bin/rm -f "$PID_FILE"
-show_error "启动超时。请把项目 data/investment-os.log 交给 Codex 排查。"
+show_error "启动超时。日志：$LOG_FILE\n请把该文件交给 Codex 排查。"
 exit 1
-

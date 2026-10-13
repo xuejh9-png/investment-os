@@ -18,6 +18,11 @@ import socket
 import sys
 from pathlib import Path
 
+# Canonical ledger location. Kept in sync with `investment_os/config.py:APP_DATA_DIR`
+# (design-brief-desktop/07 §1: official SQLite lives under Application Support).
+# This module deliberately does NOT import `config`, because the frozen sidecar must stay
+# on stdlib + FastAPI/uvicorn only and `config` pulls in python-dotenv. If you change the
+# location, change both places.
 DEFAULT_DB = Path(
     os.environ.get(
         "INVESTMENT_OS_DB",

@@ -86,53 +86,61 @@
 | AI | `investment_os/ai/service.py` | 事件判定、调用、独立复核、费用预算、模拟隔离 | `requests` |
 | 种子 | `investment_os/seed.py` | 三只持仓 + 359.70 元现金的真实截图基线 | `repository` |
 | CLI | `investment_os/cli.py` | `init` / `refresh` / `scan-risks` / `backup` / `export` | 上述全部 |
-| Streamlit 界面 | `investment_os/ui/app.py`（入口 `app.py`） | 中文看板五页 | `streamlit`、`pandas`、`plotly` |
+| 录入台界面（隐藏通道） | `investment_os/ui/app.py`（入口 `app.py`） | 中文看板五页；**唯一可写入口** | `streamlit`、`pandas`、`plotly` |
 | 桌面只读接口 | `investment_os/api/desktop.py` | 真实账本 → 前端契约；演示报价过滤 | `fastapi` |
 | 桌面桥启动器 | `investment_os/api/__main__.py` | 回环绑定、随机口令、`--health` 冒烟、父进程看门狗 | `uvicorn` |
-| v3 前端 | `frontend/src/` | React + TS + Tailwind 研究工作台；自研 hash 路由 | React 18、Vite、Tailwind |
+| v3 前端（真软件的界面） | `frontend/src/` | React + TS + Tailwind 研究工作台；自研 hash 路由 | React 18、Vite、Tailwind |
 | 前端数据缝 | `frontend/src/api/` | `client.ts` 决定用 fixture 还是真实桥；页面只调 `api` | — |
 | 桌面外壳 | `desktop/src-tauri/` | Tauri 2 开窗、单实例、拉起/回收 Sidecar、写日志 | Rust / Tauri 2 |
-| 启动器 | `launcher/InvestmentOSLauncher` | 旧版桌面双击启动脚本 | shell |
+| 录入台启动器（隐藏通道） | `launcher/InvestmentOSLauncher` | 定位项目、自检、绑回环、日志轮转、启动录入台 | shell |
 
-## 4. 三种界面并行（名字相近，用途不同——不要互相覆盖）
+## 4. 只有一个软件，加一条隐藏的录入通道
 
-⚠️ **先看这张表，能省掉大部分困惑**：桌面上那个 `Investment OS 录入台.app`（4 KB 脚本）**不是软件本体**，
-它只是打开旧版网页；真正的软件在「应用程序」里。
+**用户可见的入口只有一个**：`/Applications/Investment OS.app`（Tauri 2 原生外壳 +
+冻结的 Python 只读服务：`investment-os` 8.8 MB + `investment-os-bridge` 16 MB）。
+双击即开，只读——它不会改账本。
 
-| 形态 | 在哪 | 能做什么 | 数据来源 | 状态 |
-|---|---|---|---|---|
-| **A. 桌面软件（真软件）** | `/Applications/Investment OS.app` | 看：研究台（持仓/观察池/事件/复盘）。**只读**，不能改账本 | 正式账本（只读服务） | 可用，Gate 1 |
-| **B. 录入台（旧版网页）** | 桌面 `Investment OS 录入台.app` | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） | 可用 |
-| C. v3 高保真原型 | 双击根目录 `Investment OS v3 高保真原型.html` → `frontend/dist/index.html` | 看：界面设计评审用 | 设计 fixture（全部 `is_demo: true`） | 可用，**未连真实库** |
+但只读的软件没法记账，所以保留一条**不做成图标**的录入通道：
 
-一句话：**要看数字，双击「应用程序」里的 Investment OS；要录流水，双击桌面上的「Investment OS 录入台」。**
-两个都读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
+| | 入口 | 能做什么 | 数据来源 |
+|---|---|---|---|
+| **软件（唯一可见入口）** | `/Applications/Investment OS.app` | 看：持仓 / 观察池 / 事件 / 复盘。**只读** | 正式账本（只读服务） |
+| 录入通道（隐藏） | 双击项目内 `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`） | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） |
 
-`/Applications/Investment OS.app` 是 Tauri 2 原生外壳 + 冻结的 Python 只读服务（`investment-os` 8.8 MB
-+ `investment-os-bridge` 16 MB），可整体拷走；它的构建与边界见 [`desktop/README.md`](desktop/README.md)。
+两者读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
+录入通道刻意**不做成桌面图标**：它会在终端里跑并自动打开浏览器，用完 `Ctrl-C` 关掉即可，
+不占用 Dock、也不和软件本体抢名字。
+
+> `frontend/` 里的 React 界面**不是**"又一个网页版"：它就是上面那个软件界面的源码，
+> 通过 `tauri.conf.json` 的 `frontendDist` 打包进 `.app`（见 [`desktop/README.md`](desktop/README.md)）。
+> 单独的 v3 高保真原型入口页已移除；需要单独预览界面时直接开 `frontend/dist/index.html`（设计演示数据）。
 
 ## 5. 运行方式
 
 ### 5.0 日常怎么用（非技术路径）
 
-- **看数字** → 双击「应用程序」里的 **Investment OS**（或启动台搜索）。
-  首次打开如果 macOS 问是否允许访问桌面/文件夹，点允许。
-- **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击桌面上的 **Investment OS 录入台**。
-  它会启动本地网页服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机）。
-  如果弹出一个说明权限的提示框，点提示里写的路径去系统设置授权后重试。
+- **看数字** → 双击「应用程序」里的 **Investment OS**（或启动台搜索）。这是唯一的软件。
+  首次打开如果 macOS 问权限，点允许。
+- **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击项目里的
+  `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
+  它会启动本地服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机），用完 `Ctrl-C` 结束。
+  这条通道**刻意不放桌面图标**，避免再出现第二个叫 "Investment OS" 的东西。
 - 项目外的 `InvestmentOS_backups` 是可回滚备份，**不要删**。
 
-### 5.1 Streamlit 版（录入台；开发时手动跑）
+### 5.1 录入通道（内部叫 Streamlit 版；开发时手动跑）
 
 ```bash
 cd "/Users/c0437/Desktop/Investment OS"
-python3 -m venv .venv
-./.venv/bin/python -m pip install -r requirements.txt
-./.venv/bin/python -m investment_os.cli init
 ./.venv/bin/python -m streamlit run app.py
 ```
 
-浏览器通常自动打开 `http://localhost:8501`。
+浏览器通常自动打开 `http://localhost:8501`。首次搭建环境：
+
+```bash
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+./.venv/bin/python -m investment_os.cli init
+```
 
 无需网络的演示刷新与风险扫描：
 
@@ -147,12 +155,12 @@ python3 -m venv .venv
 ./.venv/bin/python -m investment_os.cli refresh
 ```
 
-### 5.2 v3 前端原型
+### 5.2 界面源码（真软件的 React 界面）
 
 ```bash
 cd frontend
 npm run dev       # 本地开发 http://127.0.0.1:5173
-npm run build     # 产出 dist/index.html（单文件，可 file:// 双击）
+npm run build     # 产出 dist/index.html（单文件，可 file:// 双击，也是打包进 .app 的界面）
 npm run capture   # 截图到 ../artifacts/design-review/
 ```
 
@@ -277,11 +285,11 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 
 - **已安装**：`/Applications/Investment OS.app`（`ditto` 复制，`investment-os` 与 `investment-os-bridge`
   与构建产物逐一哈希比对一致）。
-- **桌面录入台**：`~/Desktop/Investment OS 录入台.app` —— 它的可执行文件是
-  [`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本）。
-  **仓库里的这份是唯一源**；改动后需复制进 `.app` 并 `codesign --force --sign -` 重新临时签名。
-  它负责：定位项目、自检 Python 能跑、检查正式账本存在、占用端口检查、日志轮转、
-  显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 启动并打开浏览器。
+- **录入通道启动器**：[`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本，唯一源）
+  与同目录的 `打开录入台.command`（双击用）。
+  它负责：定位项目、**功能性**自检 Python 能跑、检查正式账本存在、端口占用检查、日志轮转、
+  显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 绑定并打开浏览器。
+  **不再打包成 `.app`**（原先那个桌面图标已移除并备份），因此也不需要临时签名。
 
 ## 11. 已知风险与未解决问题
 
@@ -299,8 +307,9 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 - **只读服务在存储层其实会写一次**：`Repository.__init__` 会执行 `CREATE TABLE IF NOT EXISTS` 与
   `INSERT OR REPLACE schema_meta`，因此桌面软件启动时会向正式账本写入（幂等）。对外只暴露查询接口，
   但"只读"是接口层面的，不是文件层面的。若要求严格只读，需单独改造。
-- **桌面权限（TCC）**：录入台需要读取项目目录（在「桌面」下），macOS 对新启动的 App 会要求
-  「桌面文件夹」访问授权。启动器已内置自检，被拒时弹出可执行的提示，而不再是一个看不懂的 Python 崩溃。
+- **权限**：软件本体与正式账本都在不受 macOS 隐私保护的位置（`/Applications` 与
+  `~/Library/Application Support`），双击即可用。录入通道在终端里跑，天然继承终端的「桌面」访问权限，
+  不再需要为应用单独授权（此前的 TCC 提示问题随桌面 `.app` 一起消失）。
 - ~~账本已分叉为三份~~ **已解决**：三份内容其实逐行相同（哈希不同是 SQLite 文件布局所致），
   现已单一化到 `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`。
   开发用的 `...desktop-dev` 保留为隔离测试库（刻意不是副本）。

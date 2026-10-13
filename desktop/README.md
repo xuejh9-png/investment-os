@@ -5,8 +5,10 @@
 > **当前阶段：Gate 2 已完成（账本接入）**
 > 现在读的是**唯一那份正式账本**（原先的"隔离测试账本"阶段已结束）。
 > 迁移过程与回滚命令见 [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](../docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
-> 本应用**只读**；要录流水/导入 CSV/刷新行情/做备份，用桌面上的
-> **`Investment OS 录入台.app`**（旧版 Streamlit 界面，读写同一份账本）。
+> 本应用**只读**；要录流水/导入 CSV/刷新行情/做备份，用项目里的隐藏录入通道：
+> 双击 `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
+> 它刻意不做成图标、不打包成 `.app`，以免再出现第二个叫 "Investment OS" 的东西；
+> 读写的是同一份账本。
 
 > **本机已安装**：`/Applications/Investment OS.app`（用 `ditto` 从构建产物复制，字节与签名已校验）。
 > 重装即再跑一次 `ditto <构建产物> "/Applications/Investment OS.app"`。

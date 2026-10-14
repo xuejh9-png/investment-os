@@ -1,0 +1,162 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =============================================================================
+   Investment OS v3 — Design tokens (UI Constitution §2/§3)
+   Two themes are fully designed, not merely inverted. Dark values sit below.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  --background: #ffffff;
+  --sidebar: #f7f8fa;
+  --surface: #ffffff;
+  --surface-secondary: #f8f9fb;
+  --text-primary: #212631;
+  --text-secondary: #515967;
+  --text-muted: #7a8290;
+  --border: #e9ebef;
+  --nav-selected: #e9edf2;
+  --hover: #f0f2f5;
+  --accent: #4355a7;
+  --accent-bg: #f1f2fa;
+  --warning: #b95c39;
+  --warning-bg: #fff4ee;
+  --success: #2b856a;
+  --success-bg: #eaf7f0;
+  --grid: #ecedf1;
+  --up: #c0392b;
+  --down: #1f7a52;
+  /* Soft border tokens. Tailwind cannot apply `/opacity` to a plain var() colour,
+     so the low-contrast borders are declared as real tokens instead of `border-x/30`. */
+  --accent-soft: #ccd3ef;
+  --warn-soft: #f0d3c2;
+  --ok-soft: #b9e0d1;
+  --shadow-card: 0 1px 2px rgba(24, 36, 65, 0.04);
+  --shadow-pop: 0 12px 42px rgba(24, 36, 65, 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #11141a;
+  --sidebar: #161a22;
+  --surface: #191d25;
+  --surface-secondary: #1c212b;
+  --text-primary: #e9ebef;
+  --text-secondary: #b4bbc6;
+  --text-muted: #858d9f;
+  --border: #2b303c;
+  --nav-selected: #292f3c;
+  --hover: #222733;
+  --accent: #abb9f4;
+  --accent-bg: #252d47;
+  --warning: #f0a183;
+  --warning-bg: #352720;
+  --success: #77cbaa;
+  --success-bg: #1d3934;
+  --grid: #2b313e;
+  --up: #e8705f;
+  --down: #63c39b;
+  --accent-soft: #3b4772;
+  --warn-soft: #55392e;
+  --ok-soft: #2a5749;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-pop: 0 16px 48px rgba(0, 0, 0, 0.48);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text-primary);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Tabular numerals everywhere numbers must line up in columns/tables. */
+  .tnum,
+  table,
+  .metric {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* Visible keyboard focus only — no decorative outlines on mouse use. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: var(--accent-bg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-card border border-line bg-surface shadow-card;
+  }
+
+  .panel-title {
+    @apply text-sm font-semibold text-text;
+  }
+
+  .muted {
+    @apply text-text-muted;
+  }
+
+  .sub {
+    @apply text-text-secondary;
+  }
+
+  /* Thin, quiet scrollbars so dense research panes do not look heavy. */
+  .scroll-quiet {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .scroll-quiet::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+
+  .scroll-quiet::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 8px;
+  }
+
+  .scroll-quiet::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}

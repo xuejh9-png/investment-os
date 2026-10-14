@@ -1,0 +1,37 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.env
+data/*.db
+data/*.db-*
+data/*.pid
+data/backups/
+data/exports/
+data/uploads/
+*.log
+.DS_Store
+
+# --- v3 ---
+# design-brief/ 含真实证券代码、历史持仓与金额截图，禁止进入公开仓库（见 docs/V3_00_BASELINE.md §7）
+design-brief/
+# --- v4 desktop ---
+# design-brief-desktop/ 同 design-brief/，含真实持仓截图，禁止进入公开仓库
+design-brief-desktop/
+# 工具本地数据（会话记忆等），不随源码版本化
+.workbuddy/
+# 前端依赖与本地缓存
+frontend/node_modules/
+frontend/.vite/
+# Playwright 中间产物
+frontend/test-results/
+frontend/playwright-report/
+# --- v4 desktop shell (Tauri) ---
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/build/
+# 冻结的 Python Sidecar（由 desktop/scripts/build-sidecar.sh 生成，不入库）
+desktop/src-tauri/binaries/
+

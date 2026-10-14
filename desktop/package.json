@@ -1,0 +1,15 @@
+{
+  "name": "investment-os-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Investment OS macOS desktop shell (Tauri 2) around the existing React UI and Python ledger.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:sidecar": "bash scripts/build-sidecar.sh"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}

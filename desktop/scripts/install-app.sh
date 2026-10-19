@@ -53,7 +53,17 @@ fi
 
 copied=0
 if [ -d "$TARGET" ]; then
-  if diff -qr "$BUILT/Contents/MacOS" "$TARGET/Contents/MacOS" >/dev/null 2>&1; then
+  # Codesign rewrites Mach-O signatures, so a byte diff always looks "different".
+  # Compare the stable Mach-O UUIDs plus Info.plist/icon instead.
+  bundle_uuid() {
+    /usr/bin/dwarfdump --uuid "$1/Contents/MacOS/investment-os" 2>/dev/null | awk '{print $2}'
+    /usr/bin/dwarfdump --uuid "$1/Contents/MacOS/investment-os-bridge" 2>/dev/null | awk '{print $2}'
+  }
+  built_uuid="$(bundle_uuid "$BUILT")"
+  target_uuid="$(bundle_uuid "$TARGET")"
+  if [ -n "$built_uuid" ] && [ "$built_uuid" = "$target_uuid" ] \
+    && cmp -s "$BUILT/Contents/Info.plist" "$TARGET/Contents/Info.plist" \
+    && cmp -s "$BUILT/Contents/Resources/icon.icns" "$TARGET/Contents/Resources/icon.icns"; then
     echo "桌面应用与构建产物一致，跳过复制。"
   else
     if [ "$replace" != "1" ]; then

@@ -204,8 +204,10 @@ fn main() {
                     db_path.to_string_lossy().to_string(),
                     "--port".to_string(),
                     port.to_string(),
-                    "--token".to_string(),
-                    token.clone(),
+                    // SECURITY (L-21): the session token is NOT passed on the command line.
+                    // Anything in argv is visible to every process of the same user via
+                    // `ps`, so the token is written to the sidecar's stdin instead.
+                    "--token-stdin".to_string(),
                     // The sidecar exits when this pid disappears, so a crashed shell can
                     // never leave a headless service (and its port) behind.
                     "--parent-pid".to_string(),
@@ -216,7 +218,16 @@ fn main() {
                     .sidecar("investment-os-bridge")
                     .and_then(|command| command.args(args).spawn())
                 {
-                    Ok((mut rx, child)) => {
+                    Ok((mut rx, mut child)) => {
+                        // Hand the token over the pipe and close it by dropping our side.
+                        // The sidecar reads exactly one line during startup.
+                        match child.write(format!("{token}\n").as_bytes()) {
+                            Ok(()) => {}
+                            Err(error) => append_log(
+                                &log_path,
+                                &format!("[shell] failed to hand the session token to the bridge: {error}"),
+                            ),
+                        }
                         *app.state::<BridgeProcess>().0.lock().unwrap() = Some(child);
                         bridge_started = true;
                         let log_target = log_path.clone();

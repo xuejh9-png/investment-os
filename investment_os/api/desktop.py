@@ -26,7 +26,10 @@ from fastapi.responses import JSONResponse
 
 from investment_os.data.intraday import QuoteService
 from investment_os.portfolio.calculator import calculate_portfolio
-from investment_os.storage.quote_quality import is_demo_source, newest_verified_quotes
+from investment_os.storage.quote_quality import (
+    DEMO_SOURCE_MARKERS,
+    newest_verified_quotes,
+)
 from investment_os.storage.repository import Repository
 
 # Process-wide quote cache: one instance so 60-second polling shares the 55-second TTL.
@@ -75,18 +78,44 @@ def _market_of(market: str | None) -> str:
     return "CN"
 
 
+def _not_demo_sql(alias: str) -> tuple[str, tuple[str, ...]]:
+    """SQL fragment excluding demo/offline sources, built from the one marker list.
+
+    The marker list lives in ``quote_quality``; this function only translates it into
+    SQL so the identical rule is applied *before* ``MAX(data_date)`` (L-20). Copying the
+    literals here would recreate the drift the single guard exists to prevent.
+    """
+    clause = " AND ".join(
+        f"lower(coalesce({alias}.source, '')) NOT LIKE ?" for _ in DEMO_SOURCE_MARKERS
+    )
+    params = tuple(f"%{marker}%" for marker in DEMO_SOURCE_MARKERS)
+    return clause, params
+
+
 def verified_quotes(repo: Repository) -> dict[str, dict[str, Any]]:
     """Return, per symbol, the newest *non-demo* quote at that symbol's latest date.
 
-    Mirrors ``Repository.latest_quotes()`` but drops offline/demo sources so a
-    fixture price can never become a valuation input. The filtering rule itself lives in
-    ``investment_os.storage.quote_quality`` so it can be unit-tested without FastAPI.
+    Demo/offline rows are filtered **before** the per-symbol ``MAX(data_date)`` (L-20).
+    Taking the latest date first and filtering afterwards deleted a symbol whenever its
+    newest day held only a fixture row: the older real close existed but never reached
+    the valuation. The outer filter is defence in depth for a real and a demo row that
+    share the newest date.
+
+    The filtering rule itself lives in ``investment_os.storage.quote_quality`` so it can
+    be unit-tested without FastAPI.
     """
+    inner_filter, params = _not_demo_sql("q")
+    outer_filter, outer_params = _not_demo_sql("qd")
     rows = repo.query(
-        """SELECT q.* FROM quotes_daily q JOIN (
-             SELECT symbol, MAX(data_date) data_date FROM quotes_daily GROUP BY symbol
-           ) latest ON latest.symbol = q.symbol AND latest.data_date = q.data_date
-           ORDER BY q.symbol, q.fetched_at DESC"""
+        f"""SELECT qd.* FROM quotes_daily qd JOIN (
+             SELECT q.symbol, MAX(q.data_date) AS data_date
+             FROM quotes_daily q
+             WHERE {inner_filter}
+             GROUP BY q.symbol
+           ) latest ON latest.symbol = qd.symbol AND latest.data_date = qd.data_date
+           WHERE {outer_filter}
+           ORDER BY qd.symbol, qd.fetched_at DESC""",
+        params + outer_params,
     )
     return newest_verified_quotes(rows)
 
@@ -308,7 +337,7 @@ def _research(repo: Repository) -> dict[str, Any]:
     return out
 
 
-_JOB_LABELS = {"refresh_quotes": "行情刷新"}
+_JOB_LABELS = {"refresh_quotes": "行情刷新", "refresh_daily_closes": "收盘日线更新"}
 
 # Provider failures are translated into plain language for the investment pages. Host
 # names, URLs and stack traces belong in the technical-diagnostics view only

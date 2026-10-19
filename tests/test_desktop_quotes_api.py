@@ -119,3 +119,46 @@ def test_today_success_keeps_the_plain_wording():
 def test_success_without_a_data_date_does_not_claim_latest():
     jobs = desktop._jobs(_JobRepo([_job_row(None)]))
     assert "没有记录报价日期" in jobs[0]["detail"]
+
+
+# ------------------------------------------------------------ L-20 回归（日期口径）
+
+def _quote_row(symbol: str, close: float, source: str, data_date: str, fetched_at: str) -> dict:
+    return {
+        "symbol": symbol,
+        "market": "CN",
+        "data_date": data_date,
+        "close": close,
+        "previous_close": None,
+        "currency": "CNY",
+        "source": source,
+        "source_url": None,
+        "fetched_at": fetched_at,
+        "validation_status": "validated",
+    }
+
+
+def test_demo_row_on_a_newer_date_does_not_delete_the_real_quote(repo):
+    """L-20：先取 MAX(data_date) 再过滤，会把整只标的丢掉。
+
+    正式库里一旦出现「最新日期只有演示价」的情况（离线回退就会这样写），
+    旧实现返回空，持仓退回截图基线；正确实现必须回退到最近一条真实报价。
+    """
+    repo.upsert_quote(
+        _quote_row("600519", 1263.0, "AKShare/Eastmoney A-share", "2026-10-09", "2026-10-09T09:10:00Z")
+    )
+    repo.upsert_quote(
+        _quote_row("600519", 1550.0, "offline_demo_fixture", "2026-10-20", "2026-10-20T09:10:00Z")
+    )
+
+    quotes = desktop.verified_quotes(repo)
+    assert quotes["600519"]["close"] == pytest.approx(1263.0)
+    assert quotes["600519"]["data_date"] == "2026-10-09"
+    assert quotes["600519"]["source"] == "AKShare/Eastmoney A-share"
+
+
+def test_symbol_with_only_demo_rows_is_still_unvalued(repo):
+    repo.upsert_quote(
+        _quote_row("000538", 999.0, "offline_demo_fixture", "2026-10-20", "2026-10-20T09:10:00Z")
+    )
+    assert "000538" not in desktop.verified_quotes(repo)

@@ -106,6 +106,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1", help="bind address (loopback only)")
     parser.add_argument("--port", type=int, default=0, help="0 = pick a free ephemeral port")
     parser.add_argument("--token", default=None, help="session token; generated when omitted")
+    parser.add_argument(
+        "--token-stdin",
+        action="store_true",
+        help="read the session token from the first stdin line instead of argv (keeps it out of `ps`)",
+    )
     parser.add_argument("--stale-days", type=int, default=4, help="quote staleness threshold in days")
     parser.add_argument("--health", action="store_true", help="run a self-check and exit")
     parser.add_argument("--parent-pid", type=int, default=0, help="pid of the desktop shell; exit when it dies")
@@ -131,8 +136,18 @@ def main(argv: list[str] | None = None) -> int:
 
     from investment_os.api.desktop import create_app
 
-    generated = args.token is None
-    token = args.token or secrets.token_urlsafe(32)
+    generated = args.token is None and not args.token_stdin
+    token = args.token
+    if args.token_stdin:
+        # The desktop shell writes exactly one line, then keeps the pipe open. Reading a
+        # single line is deliberate: it cannot be confused with the health-check path.
+        line = sys.stdin.readline(4096)
+        token = line.strip() or None
+        if not token:
+            print("没有从标准输入收到会话令牌，拒绝启动。", file=sys.stderr)
+            return 3
+    if token is None:
+        token = secrets.token_urlsafe(32)
     port = args.port or _free_port(args.host)
     app = create_app(db_path, token, stale_after_days=args.stale_days)
 
@@ -148,6 +163,17 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     _exit_when_parent_dies(args.parent_pid)
+
+    # L-18 / Gate 3: one guarded daily-close write per trading day, only after 15:10
+    # Shanghai time. In-process on purpose — no launchd agent, no always-on daemon.
+    # `INVESTMENT_OS_DAILY_REFRESH=0` disables it (used by tests and by anyone who wants
+    # a strictly read-only bridge).
+    if os.environ.get("INVESTMENT_OS_DAILY_REFRESH", "1") != "0":
+        from investment_os.data.daily_close import start_daily_refresh
+        from investment_os.storage.repository import Repository
+
+        start_daily_refresh(Repository(db_path))
+
     uvicorn.run(app, host=args.host, port=port, log_level="warning", access_log=False)
     return 0
 

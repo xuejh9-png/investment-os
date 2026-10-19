@@ -7,6 +7,7 @@ from pathlib import Path
 
 from investment_os.config import ROOT, settings
 from investment_os.data.providers import AkshareQuoteProvider, OfflineQuoteProvider
+from investment_os.data.daily_close import refresh_daily_closes
 from investment_os.data.service import refresh_quotes
 from investment_os.monitoring.rules import scan_risks
 from investment_os.portfolio.calculator import calculate_portfolio
@@ -21,6 +22,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("init")
     refresh = sub.add_parser("refresh")
     refresh.add_argument("--offline", action="store_true", help="只使用明确标记的离线演示行情")
+    daily = sub.add_parser("refresh-daily", help="收盘后把当日真实收盘价写入 quotes_daily")
+    daily.add_argument("--force", action="store_true", help="跳过 15:10/交易日 门槛（仍拒绝非当日行情）")
+    daily.add_argument("--symbol", action="append", dest="symbols", help="只刷新指定代码，可重复")
     sub.add_parser("scan-risks")
     backup = sub.add_parser("backup")
     backup.add_argument("--output", type=Path)
@@ -45,6 +49,12 @@ def main() -> None:
             repo, repo.list_watchlist(), provider,
             offline_fixture=ROOT / "data" / "fixtures" / "offline_quotes.csv",
             allow_offline_fallback=not args.offline,
+        )
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+    if args.command == "refresh-daily":
+        result = refresh_daily_closes(
+            repo, symbols=args.symbols, force=args.force
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return

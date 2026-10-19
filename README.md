@@ -325,6 +325,16 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 - **轮询**：交易时段约 60 秒；午休 / 收盘 / 周末 5 分钟；窗口不可见时暂停，关闭应用即停止。
 - **依赖**：Sidecar 只用 stdlib `urllib`，不引入 akshare / pandas；前端不新增依赖。
 
+### 10.2 窗口与图标（2026-10-19 新增）
+
+- **窗口记忆**：正常退出时保存大小/位置到 `$APP_DATA_DIR/window-state.json`，下次恢复；
+  默认 1120×720 居中，不强制全屏；换显示器或分辨率变化时钳制到可见工作区。
+  删除该文件即恢复默认。
+- **图标母版**：`desktop/brand/app-icon.svg`（1024×1024，透明背景，可复用）；
+  1024 PNG 为 `desktop/src-tauri/app-icon.png`；`.icns` 与 16–1024 多尺寸在
+  `desktop/src-tauri/icons/`。**不要**把 `Investment OS霓虹图标展示板.png` 直接裁成图标。
+  重新生成命令见 [`desktop/README.md`](desktop/README.md)。
+
 ## 11. 已知风险与未解决问题
 
 > 详细审计见 [`docs/V3_00_BASELINE.md`](docs/V3_00_BASELINE.md)、

@@ -16,15 +16,16 @@
   --surface-secondary: #f8f9fb;
   --text-primary: #212631;
   --text-secondary: #515967;
-  --text-muted: #7a8290;
+  /* WCAG AA on white / surface-2: #626b78 is 5.2:1 and 4.9:1 respectively. */
+  --text-muted: #626b78;
   --border: #e9ebef;
   --nav-selected: #e9edf2;
   --hover: #f0f2f5;
   --accent: #4355a7;
   --accent-bg: #f1f2fa;
-  --warning: #b95c39;
+  --warning: #a94f2e;
   --warning-bg: #fff4ee;
-  --success: #2b856a;
+  --success: #237a61;
   --success-bg: #eaf7f0;
   --grid: #ecedf1;
   --up: #c0392b;
@@ -46,9 +47,10 @@
   --surface: #191d25;
   --surface-secondary: #1c212b;
   --text-primary: #e9ebef;
-  --text-secondary: #b4bbc6;
-  --text-muted: #858d9f;
-  --border: #2b303c;
+  --text-secondary: #c3cad6;
+  /* 6.3:1 on surface-2, 6.9:1 on sidebar — reads as secondary, not as disabled. */
+  --text-muted: #9aa4b6;
+  --border: #333947;
   --nav-selected: #292f3c;
   --hover: #222733;
   --accent: #abb9f4;

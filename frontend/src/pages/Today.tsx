@@ -10,7 +10,7 @@ import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
 import { api } from "../api/client";
 import { formatDateTime, formatMoney, formatSignedPercent, EM_DASH, UNKNOWN } from "../lib/format";
-import { changeToneClass, formatQuotePrice, quoteSymbolsFromData } from "../lib/quotes";
+import { HEADLINE_INDEXES, changeToneClass, formatQuotePrice, quoteSymbolsFromData } from "../lib/quotes";
 import { useQuoteBoard } from "../lib/useQuoteBoard";
 import { Card, EmptyState, SectionHeader, StatusBar, Tag, LinkButton, ProvenanceChip } from "../components/ui";
 import { EventCard } from "../components/EventCard";
@@ -73,7 +73,7 @@ export function Today({ navigate }: { navigate: (route: Route) => void }) {
       }
       description={
         <>
-          正式估值使用日线报价（{data.health.trading_day}）；盘中参考
+          正式估值用日线报价（{data.health.trading_day}）；盘中参考
           {quoteState.board
             ? ` ${quoteState.board.market_state_label} · ${formatDateTime(quoteState.board.fetched_at)}`
             : "读取中"}
@@ -397,9 +397,10 @@ raw: ${job.diagnostics.raw}`}
 /**
  * A compact, always-visible intraday strip on the first page.
  *
- * The big headline above is the *formal valuation* date (daily closes from the ledger).
- * This strip is the only place on Today that shows live-ish prices, and it says so:
- * 60-second cadence, provider, timestamp, and "不进入正式估值" on every render.
+ * Only the three headline indexes live here; individual holdings/watchlist symbols
+ * belong to the full quotes page ("查看全部行情"). The strip is the only place on
+ * Today that shows live-ish prices, and it says so: 60-second cadence, provider,
+ * timestamp, and "不进入正式估值" on every render.
  */
 function QuoteStrip({
   board,
@@ -412,7 +413,12 @@ function QuoteStrip({
   onRefresh: () => void;
   navigate: (route: Route) => void;
 }) {
-  const quotes = board?.quotes.slice(0, 4) ?? [];
+  // 首页只放三大指数：个股与其余标的都在「查看全部行情」里。
+  // 不用 slice(0, N)：行情请求里持仓排在前面，之前就是这样把个股混进首页的。
+  const quotes = HEADLINE_INDEXES.flatMap((symbol) => {
+    const matched = board?.quotes.find((item) => item.symbol === symbol);
+    return matched ? [matched] : [];
+  });
   return (
     <Card className="mb-4 p-3.5" as="div">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -438,9 +444,13 @@ function QuoteStrip({
       {error ? (
         <p className="text-sm text-warn">盘中行情暂不可用：{error}。正式估值不受影响。</p>
       ) : quotes.length ? (
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div data-testid="quote-strip" className="grid gap-2 sm:grid-cols-3">
           {quotes.map((item) => (
-            <div key={item.symbol} className="rounded-control border border-line bg-surface-2 px-2.5 py-2">
+            <div
+              key={item.symbol}
+              data-testid="quote-strip-card"
+              className="rounded-control border border-line bg-surface-2 px-2.5 py-2"
+            >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm font-semibold text-text">{item.name}</span>
                 <span className={`metric text-md font-semibold ${changeToneClass(item.change_pct)}`}>
@@ -455,7 +465,9 @@ function QuoteStrip({
           ))}
         </div>
       ) : (
-        <p className="text-sm text-text-muted">暂无可用盘中报价；不会用 0 或昨天收盘价替代。</p>
+        <p className="text-sm text-text-muted">
+          暂无三大指数的盘中报价；不会用 0 或昨天收盘价替代。个股与其余标的见「查看全部行情」。
+        </p>
       )}
     </Card>
   );

@@ -1,0 +1,563 @@
+{
+  "generatedAt": "2026-10-19T05:35:46.491Z",
+  "sizes": [
+    {
+      "width": 1040,
+      "height": 660,
+      "label": "minimum"
+    },
+    {
+      "width": 1200,
+      "height": 800,
+      "label": "normal"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "label": "wide"
+    }
+  ],
+  "runs": [
+    {
+      "page": "today",
+      "size": "1040x660",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "indexCards": {
+        "count": 3,
+        "rowCounts": [
+          3
+        ]
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/today_1040x660_light.png"
+    },
+    {
+      "page": "quotes",
+      "size": "1040x660",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": 5.39,
+        "tableCell": 15.15,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "quoteFirstThree": {
+        "cells": 3,
+        "rightEdges": [
+          422,
+          522,
+          604
+        ],
+        "viewport": 1040
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/quotes_1040x660_light.png"
+    },
+    {
+      "page": "research",
+      "size": "1040x660",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/research_1040x660_light.png"
+    },
+    {
+      "page": "opportunities",
+      "size": "1040x660",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": 5.39,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/opportunities_1040x660_light.png"
+    },
+    {
+      "page": "review",
+      "size": "1040x660",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/review_1040x660_light.png"
+    },
+    {
+      "page": "today",
+      "size": "1040x660",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "indexCards": {
+        "count": 3,
+        "rowCounts": [
+          3
+        ]
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/today_1040x660_dark.png"
+    },
+    {
+      "page": "quotes",
+      "size": "1040x660",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": 6.72,
+        "tableCell": 14.15,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "quoteFirstThree": {
+        "cells": 3,
+        "rightEdges": [
+          422,
+          522,
+          604
+        ],
+        "viewport": 1040
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/quotes_1040x660_dark.png"
+    },
+    {
+      "page": "research",
+      "size": "1040x660",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/research_1040x660_dark.png"
+    },
+    {
+      "page": "opportunities",
+      "size": "1040x660",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": 6.72,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/opportunities_1040x660_dark.png"
+    },
+    {
+      "page": "review",
+      "size": "1040x660",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/review_1040x660_dark.png"
+    },
+    {
+      "page": "today",
+      "size": "1200x800",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "indexCards": {
+        "count": 3,
+        "rowCounts": [
+          3
+        ]
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/today_1200x800_light.png"
+    },
+    {
+      "page": "quotes",
+      "size": "1200x800",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": 5.39,
+        "tableCell": 15.15,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "quoteFirstThree": {
+        "cells": 3,
+        "rightEdges": [
+          456,
+          577,
+          677
+        ],
+        "viewport": 1200
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/quotes_1200x800_light.png"
+    },
+    {
+      "page": "research",
+      "size": "1200x800",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/research_1200x800_light.png"
+    },
+    {
+      "page": "opportunities",
+      "size": "1200x800",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": 5.39,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/opportunities_1200x800_light.png"
+    },
+    {
+      "page": "review",
+      "size": "1200x800",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/review_1200x800_light.png"
+    },
+    {
+      "page": "today",
+      "size": "1200x800",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "indexCards": {
+        "count": 3,
+        "rowCounts": [
+          3
+        ]
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/today_1200x800_dark.png"
+    },
+    {
+      "page": "quotes",
+      "size": "1200x800",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": 6.72,
+        "tableCell": 14.15,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "quoteFirstThree": {
+        "cells": 3,
+        "rightEdges": [
+          456,
+          577,
+          677
+        ],
+        "viewport": 1200
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/quotes_1200x800_dark.png"
+    },
+    {
+      "page": "research",
+      "size": "1200x800",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/research_1200x800_dark.png"
+    },
+    {
+      "page": "opportunities",
+      "size": "1200x800",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": 6.72,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/opportunities_1200x800_dark.png"
+    },
+    {
+      "page": "review",
+      "size": "1200x800",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/review_1200x800_dark.png"
+    },
+    {
+      "page": "today",
+      "size": "1440x900",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "indexCards": {
+        "count": 3,
+        "rowCounts": [
+          3
+        ]
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/today_1440x900_light.png"
+    },
+    {
+      "page": "quotes",
+      "size": "1440x900",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": 5.39,
+        "tableCell": 15.15,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "quoteFirstThree": {
+        "cells": 3,
+        "rightEdges": [
+          505,
+          660,
+          786
+        ],
+        "viewport": 1440
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/quotes_1440x900_light.png"
+    },
+    {
+      "page": "research",
+      "size": "1440x900",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/research_1440x900_light.png"
+    },
+    {
+      "page": "opportunities",
+      "size": "1440x900",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": 5.39,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/opportunities_1440x900_light.png"
+    },
+    {
+      "page": "review",
+      "size": "1440x900",
+      "theme": "light",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.15,
+        "paragraph": 7.06,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 6.64
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/review_1440x900_light.png"
+    },
+    {
+      "page": "today",
+      "size": "1440x900",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "indexCards": {
+        "count": 3,
+        "rowCounts": [
+          3
+        ]
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/today_1440x900_dark.png"
+    },
+    {
+      "page": "quotes",
+      "size": "1440x900",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": 6.72,
+        "tableCell": 14.15,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "quoteFirstThree": {
+        "cells": 3,
+        "rightEdges": [
+          505,
+          660,
+          786
+        ],
+        "viewport": 1440
+      },
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/quotes_1440x900_dark.png"
+    },
+    {
+      "page": "research",
+      "size": "1440x900",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/research_1440x900_dark.png"
+    },
+    {
+      "page": "opportunities",
+      "size": "1440x900",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": 6.72,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/opportunities_1440x900_dark.png"
+    },
+    {
+      "page": "review",
+      "size": "1440x900",
+      "theme": "dark",
+      "overflow": false,
+      "contrast": {
+        "h1": 15.45,
+        "paragraph": 11.19,
+        "tableHeader": null,
+        "tableCell": null,
+        "secondary": 10.57
+      },
+      "consoleErrors": 0,
+      "screenshot": "/Users/c0437/Desktop/Investment OS/artifacts/desktop-gate1/responsive/review_1440x900_dark.png"
+    }
+  ],
+  "problems": []
+}

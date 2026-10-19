@@ -45,6 +45,9 @@
 - **本地服务**：`investment_os/api/`（Python）。**只读**——只有查询接口，没有任何能改账本的入口。
 - **盘中行情**：`investment_os/data/intraday.py`（纯 stdlib）。走腾讯/新浪/东财免费源，
   `GET /api/quotes` 返回展示用参考价；内存缓存，**不写账本、不进估值**。
+- **窗口状态**：正常退出时把大小/位置写入 `$APP_DATA_DIR/window-state.json`，下次恢复；
+  默认 1120×720 居中、不强制全屏；离屏或换显示器时钳制到工作区。
+  删除该文件即可回到默认窗口。
 - **账本**：SQLite，原封不动复用 `investment_os/storage` 与 `investment_os/portfolio` 的算账逻辑。
 
 ### 安全边界（这是设计出来的，不是巧合）
@@ -64,6 +67,14 @@
 ## 自己构建
 
 前置：本机需要 Xcode 命令行工具、Node、Python 3.11+。Rust 由脚本按需处理。
+
+图标母版是 `desktop/brand/app-icon.svg`（1024×1024，可复用），不是展示海报裁剪。
+重新生成：
+
+```bash
+cd frontend && node scripts/render-icon.mjs          # SVG → desktop/src-tauri/app-icon.png
+cd ../desktop && npx tauri icon src-tauri/app-icon.png  # → icons/*.icns + 多尺寸
+```
 
 ```bash
 # 一次性：装 Rust（国内建议用镜像）

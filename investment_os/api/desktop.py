@@ -459,7 +459,10 @@ def build_app_data(repo: Repository, *, scenario: str, stale_after_days: int = 4
     }
 
     today_brief = {
-        "headline": f"本地账本已连接 · 报价日期 {trading_day}",
+        # 标题不写「报价日期」：这里的 trading_day 是账本里日线数据的日期，
+        # 账本没更新时会比今天旧很多，写在标题上会被读成「今天的报价」。
+        # 数据日只在明确标注的地方出现（health.trading_day / 状态栏「交易日」）。
+        "headline": "本地账本已连接",
         "check_scope": "本机 SQLite 账本 + 公开日线报价（演示/离线数据已排除）",
         "priority_items": [e for e in events if e["review_state"] == "unread"][:5],
         "portfolio_summary": {

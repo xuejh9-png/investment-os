@@ -5,7 +5,8 @@
 > **当前阶段：Gate 2 已完成（账本接入）**
 > 现在读的是**唯一那份正式账本**（原先的"隔离测试账本"阶段已结束）。
 > 迁移过程与回滚命令见 [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](../docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
-> 本应用**只读**；要录流水/导入 CSV/刷新行情/做备份，用项目里的隐藏录入通道：
+> 本应用**默认只读**；唯一例外是每个交易日收盘后自动写入当日**真实收盘价**到 `quotes_daily`
+> （见下文「收盘日线刷新」）。要录流水/导入 CSV/做备份，用项目里的隐藏录入通道：
 > 双击 `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
 > 它刻意不做成图标、不打包成 `.app`，以免再出现第二个叫 "Investment OS" 的东西；
 > 读写的是同一份账本。
@@ -34,7 +35,7 @@
         Investment OS.app
                   │  启动时自动
         ┌─────────┴──────────┐
-   窗口（React 界面）      Python 服务（只读接口）
+   窗口（React 界面）      Python 服务（只读 + 收盘日线）
         │                      │
         └── 本机 127.0.0.1 ────┘
               + 每次启动随机口令
@@ -44,7 +45,15 @@
 
 - **窗口**：Tauri 2（Rust）。负责开窗、图标、单实例、启动/关闭本地服务、写日志。
 - **界面**：`frontend/` 里那套 React 界面，**一行没重做**，只是把数据来源从演示数据换成了本地服务。
-- **本地服务**：`investment_os/api/`（Python）。**只读**——只有查询接口，没有任何能改账本的入口。
+- **本地服务**：`investment_os/api/`（Python）。除下面的收盘日线任务外**只读**——只有查询接口，
+  没有任何能改账本业务内容的入口。
+- **收盘日线刷新（L-18 / Gate 3）**：`investment_os/data/daily_close.py`（纯 stdlib）。
+  应用运行期间，每个交易日 **15:10（Asia/Shanghai）之后**自动跑一次，把当日真实收盘价写入
+  `quotes_daily`；同一天只写一次、重复跑幂等。四条硬护栏：
+  ① 行情时间必须是当天且 ≥15:00（节假日返回旧日期 → 跳过，不倒填）；
+  ② 演示/离线源一律拒绝；③ 价格必须 > 0；④ 失败只记录 `job_runs`，不动旧数据。
+  不想让它写，设 `INVESTMENT_OS_DAILY_REFRESH=0` 启动。
+  手动补跑：`./.venv/bin/python -m investment_os.cli refresh-daily --force`（仍会拒绝非当日行情）。
 - **盘中行情**：`investment_os/data/intraday.py`（纯 stdlib）。走腾讯/新浪/东财免费源，
   `GET /api/quotes` 返回展示用参考价；内存缓存，**不写账本、不进估值**。
 - **窗口状态**：正常退出时把大小/位置写入 `$APP_DATA_DIR/window-state.json`，下次恢复；

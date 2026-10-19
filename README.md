@@ -50,6 +50,8 @@
 
 1. 用户凭据（截图 / CSV / 手工录入）→ `accounts` / `transaction` / `position_snapshots` / `nav_history`。
 2. 行情 `data/providers` → `quotes_daily`（带 `source` / `data_date` / `fetched_at` / `validation_status`）。
+   桌面桥接另有一条**受控写路径**：交易日 15:10 后由 `data/daily_close.py` 写入当日真实收盘价
+   （拒绝演示源、拒绝非当日行情、同日幂等），其余时间桥接只读。
 3. `portfolio/calculator` 用「最新快照基线 + 其后的流水 + 合格报价」算持仓、成本、盈亏、现金。
 4. 桌面只读接口在**读取边界**丢掉 `source` 含 `demo`/`fixture`/`offline` 的报价，再交给界面（这是 R-1 假价格风险在读取侧的封堵）。
 5. `monitoring/rules` 生成去重预警（指纹）；有事件才调 AI，调用记录进 `ai_runs`（含模拟标记与费用）。
@@ -343,6 +345,8 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 > [`docs/DESKTOP_00_CURRENT_AUDIT.md`](docs/DESKTOP_00_CURRENT_AUDIT.md)、
 > [`docs/DESKTOP_01_GATE1_REPORT.md`](docs/DESKTOP_01_GATE1_REPORT.md)、
 > [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
+> 两个外部课题的核查报告：[`docs/STOCKANA_V2_AUDIT.html`](docs/STOCKANA_V2_AUDIT.html)（旧量化模型能否复用）、
+> [`docs/WALLSTREETCN_SOURCE_REVIEW.html`](docs/WALLSTREETCN_SOURCE_REVIEW.html)（资讯源授权边界）。
 > 活动问题清单维护在 [`CURRENT_TASK.md`](CURRENT_TASK.md) 的「遗留问题」一节。
 
 - **R-1 演示价污染（已缓解，根源未除）**：正式账本 `quotes_daily` 里此刻就有 **8 条

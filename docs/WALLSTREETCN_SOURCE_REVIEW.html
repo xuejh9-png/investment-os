@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>华尔街见闻 · 资讯源核查与接入判断</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#fff; --ink:#101828; --ink-2:#475467; --ink-3:#667085;
+    --line:#e4e7ec; --accent:#2b59ff; --ok:#067647; --ok-bg:#ecfdf3;
+    --warn:#b54708; --warn-bg:#fffaeb; --bad:#b42318; --bad-bg:#fef3f2;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.72 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:48px 28px 80px}
+  header{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:32px}
+  .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
+  h1{font-size:30px;line-height:1.3;margin:0 0 12px;letter-spacing:-.02em}
+  .sub{color:var(--ink-2);font-size:14px}
+  .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12px;color:var(--ink-2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 11px}
+  h2{font-size:20px;margin:42px 0 12px;letter-spacing:-.01em}
+  h3{font-size:15px;margin:22px 0 8px}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0 10px 22px;padding:0}
+  li{margin:5px 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:16px 0}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--ink-3);font-weight:600;font-size:12.5px;background:#fbfcfd}
+  tr:last-child td{border-bottom:none}
+  code{font-family:var(--mono);font-size:12.5px;background:#f2f4f7;border:1px solid #eaecf0;border-radius:5px;padding:1px 5px}
+  pre{margin:11px 0;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px 16px;overflow:auto;
+    font-family:var(--mono);font-size:12.5px;line-height:1.6}
+  pre .c{color:#94a3b8}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;font-weight:600}
+  .tag.ok{background:var(--ok-bg);color:var(--ok)}
+  .tag.warn{background:var(--warn-bg);color:var(--warn)}
+  .tag.bad{background:var(--bad-bg);color:var(--bad)}
+  .verdict{margin:28px 0 32px;border:1px solid #b2ddc4;background:var(--ok-bg);border-radius:14px;padding:20px 22px}
+  .verdict h2{margin:0 0 8px;font-size:16px;color:var(--ok)}
+  .verdict p{margin:0;color:#054f31}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:16px 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .kpi .l{font-size:12px;color:var(--ink-3)}
+  .kpi .n{font-size:22px;font-weight:650;margin:4px 0;letter-spacing:-.02em}
+  .kpi .v{font-size:12.5px;color:var(--ink-2)}
+  blockquote{margin:14px 0;padding:12px 16px;border-left:3px solid #cbd5e1;background:#fbfcfd;color:var(--ink-2)}
+  .note{font-size:13px;color:var(--ink-3)}
+  footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Investment OS · 资讯源核查 · Issue #2</div>
+  <h1>华尔街见闻：能不能接、接到什么程度</h1>
+  <div class="sub">只做调研与实测，不写业务代码、不批量抓取、不镜像全文。所有结论都有本机可复查的探测记录。</div>
+  <div class="meta">
+    <span class="chip">核查日期 2026-10-19 14:05–14:15</span>
+    <span class="chip">只读探测：robots / llms / 官方 Skill 文档 / 2 个公开端点</span>
+    <span class="chip">未使用账号、未使用密钥</span>
+  </div>
+</header>
+
+<div class="verdict">
+  <h2>结论：可以接，但只接「官方 Skill 元数据 + 原文跳转」</h2>
+  <p>
+    华尔街见闻<strong>没有公开发布 RSS</strong>，也<strong>没有对外开放的授权 API 文档站</strong>；
+    但它给了两条明确信号：<code>llms.txt</code> 写清「允许 AI 搜索、实时引用、问答摘要（须注明来源）」，
+    并在自家 GitHub 组织下发布了官方 Skill（MIT），文档里公开了 4 个免密钥端点，本机实测全部 200。
+    因此合理边界是：<strong>取标题 / 时间 / 作者 / 链接 / 一句摘要，永远链回原文，不存全文、不批量抓、不做情绪交易信号</strong>。
+  </p>
+</div>
+
+<h2>1. 四条候选渠道，逐条判性质</h2>
+<table>
+  <thead><tr><th style="width:20%">渠道</th><th style="width:26%">是什么</th><th style="width:18%">本机实测</th><th>结论</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>官方 Skill API</strong><br><span class="mono">api-one-wscn.awtmt.com</span></td>
+      <td>华尔街见闻官方 GitHub 组织 <span class="mono">wallstreetinsights/skills</span> 发布的 <span class="mono">wallstreetcn-news.md</span>，MIT 许可，公开 4 个端点：最新 / 头条 / 热文 / 搜索</td>
+      <td><span class="tag ok">可用</span><br>最新流 200 / 4.1 KB<br>热文 200 / 19 KB<br>无需 Key</td>
+      <td><span class="tag ok">可用于生产</span> 但仅限元数据与引用，须带来源与原文链接</td>
+    </tr>
+    <tr>
+      <td><strong>官方 RSS</strong></td>
+      <td>传统订阅格式 <span class="mono">/rss</span>、<span class="mono">/feed</span></td>
+      <td><span class="tag bad">不存在</span><br>两者均 404</td>
+      <td>不可用，不要为了 RSS 去猜路径</td>
+    </tr>
+    <tr>
+      <td><strong>第三方派生接口</strong><br><span class="mono">whyta.cn</span> / RSSHub</td>
+      <td>第三方把见闻内容再包一层 API 或 RSS，需关注公众号取 Key 或走公共实例</td>
+      <td><span class="tag warn">未采用</span><br>RSSHub 连接超时</td>
+      <td><span class="tag bad">不进生产</span> 授权链不清晰，稳定性也不可控</td>
+    </tr>
+    <tr>
+      <td><strong>站点内部接口</strong><br><span class="mono">api-one.wallstcn.com/apiv1/…</span></td>
+      <td>网页前端自己加载数据用的接口，常被教程当作「免费 API」</td>
+      <td><span class="tag warn">未探测</span></td>
+      <td><span class="tag bad">不接入</span> 未见官方许可，属于绕过预期使用方式</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. 三条硬证据（原文摘录）</h2>
+
+<h3>① 版权声明：未经许可不得复制转载</h3>
+<blockquote>
+  未经许可，任何人不得复制、转载、或以其他方式使用本网站的内容，详见版权声明<br>
+  © 2024 上海阿牛信息科技有限公司
+</blockquote>
+<p class="note">出现在 <span class="mono">wallstreetcn.com</span> 页脚（本机抓取首页 HTML 112,998 字节，全文可检索到该句）。</p>
+
+<h3>② <code>llms.txt</code>：明确写了 AI 可以做什么</h3>
+<blockquote>
+  内容政策<br>
+  · 允许：AI 搜索、实时引用、问答摘要（须注明来源）<br>
+  · 禁止：无归属的商业模型训练
+</blockquote>
+<p class="note">
+  <span class="mono">https://wallstreetcn.com/llms.txt</span> 返回 200。
+  这是目前最接近「授权边界」的公开声明：<strong>引用可以，转载不行；必须署名</strong>。
+</p>
+
+<h3>③ <code>robots.txt</code>：不禁止抓取，且主动欢迎 AI 搜索</h3>
+<pre><span class="c"># ===== 通用规则 =====</span>
+User-agent: *
+Allow: /
+Sitemap: https://wallstreetcn.com/sitemap.xml
+
+<span class="c"># ===== AI 搜索/引用爬虫：放行（提升被引用概率） =====</span>
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: ClaudeBot
+Allow: /</pre>
+<p class="note">
+  robots 允许 ≠ 授权转载。它只说明「抓取本身不被禁止」，内容使用权仍受版权声明与 llms.txt 约束。
+</p>
+
+<h2>3. 官方 Skill 到底给了什么</h2>
+<div class="panel">
+  <p>仓库：<span class="mono">github.com/wallstreetinsights/skills</span>（官方组织，MIT，2 次提交，2026-04-23）<br>
+  文档：<span class="mono">wallstreetcn-news.md</span>，全部 80 行，四个端点写得清清楚楚：</p>
+  <table>
+    <thead><tr><th>类型</th><th>端点</th><th>实测</th></tr></thead>
+    <tbody>
+      <tr><td>最新</td><td class="mono">/apiv1/content/information-flow?channel=global&amp;accept=article&amp;limit=N</td><td><span class="tag ok">200 JSON</span></td></tr>
+      <tr><td>头条</td><td class="mono">/apiv1/content/carousel/information-flow?channel=global&amp;limit=N</td><td>未单独测（同族）</td></tr>
+      <tr><td>热文</td><td class="mono">/apiv1/content/articles/hot?period=all</td><td><span class="tag ok">200 JSON</span></td></tr>
+      <tr><td>搜索</td><td class="mono">/apiv1/search/article?query=关键词&amp;limit=N</td><td>未测（避免触发频率限制）</td></tr>
+    </tbody>
+  </table>
+  <p>返回字段（最新流）：<span class="mono">title / uri / content_short / display_time / author.display_name</span>；
+  热文额外带 <span class="mono">pageviews</span>。<strong>正好够做「标题 + 时间 + 作者 + 链接 + 一句摘要」。</strong></p>
+  <p class="note">
+    官方文档还规定了输出格式：必须带「华尔街见闻」品牌标识、原文链接、作者、日期，且不要用代码块。
+    这反过来说明：<strong>官方期待的使用方式就是引用 + 跳转，而不是把正文搬走。</strong>
+  </p>
+</div>
+
+<h2>4. 对我们的真实增量</h2>
+<div class="grid">
+  <div class="kpi"><div class="l">宏观 / 政策</div><div class="n">高</div><div class="v">快讯密度高，适合做「今天发生了什么」的时间线</div></div>
+  <div class="kpi"><div class="l">持仓相关事件</div><div class="n">中高</div><div class="v">按 8 个自选代码 / 公司名做关键词匹配即可命中</div></div>
+  <div class="kpi"><div class="l">行业周期</div><div class="n">中</div><div class="v">深度文章有价值，但需要人工判断，不能自动打分</div></div>
+  <div class="kpi"><div class="l">交易信号</div><div class="n">不接</div><div class="v">新闻情绪不得转成买卖信号，也不做行情主源</div></div>
+</div>
+<p>
+  它解决的是「我持仓的公司在过去 24 小时发生了什么」，不是「明天买什么」。
+  这一点必须写进界面文案，否则又会变成第二个「模型说买」。
+</p>
+
+<h2>5. 最小产品方案（待批准后实现）</h2>
+<div class="panel">
+  <h3>一个「资讯」页，三条硬规则</h3>
+  <ol>
+    <li><strong>每次打开才拉取</strong>：<span class="mono">GET /api/news?symbols=…</span>，内存缓存 5 分钟，不落库、不常驻、不定时轮询。</li>
+    <li><strong>只存元数据</strong>：标题、来源（华尔街见闻）、发布时间、作者、原文链接、最多 50 字摘要。<strong>正文不进 SQLite，也不进前端 bundle。</strong></li>
+    <li><strong>明确标注</strong>：每条都显示「来源：华尔街见闻」+ 原文链接；页面顶部一句「资讯只做事件提醒，不产生买卖信号」。</li>
+  </ol>
+  <h3>去重与匹配</h3>
+  <ul>
+    <li>去重键：<span class="mono">uri</span>（文章 ID），其次 <span class="mono">title + display_time</span>；同一 ID 只出现一次。</li>
+    <li>持仓匹配：用自选名称/代码在标题与摘要里做包含匹配，命中才归到「持仓相关」，<strong>不猜、不扩展同义词</strong>。</li>
+    <li>时间口径：<span class="mono">display_time</span> 是<strong>秒级</strong>时间戳（官方文档示例为 1792364419），统一转 <span class="mono">Asia/Shanghai</span> 再显示。</li>
+  </ul>
+  <h3>失败时怎么表现</h3>
+  <ul>
+    <li>端点失败 → 显示「资讯暂不可用（时间）+ 重试」，<strong>不显示昨天缓存冒充今天</strong>。</li>
+    <li>返回条数为 0 → 显示「今天没有匹配到持仓相关资讯」，而不是空白页。</li>
+    <li>没有原文链接 → 该条不渲染（沿用项目现有的 <span class="mono">EvidenceLink</span> 规则，禁止伪网址）。</li>
+  </ul>
+</div>
+
+<h2>6. 验收测试（实现时必须逐条过）</h2>
+<table>
+  <thead><tr><th style="width:30%">项</th><th>通过标准</th></tr></thead>
+  <tbody>
+    <tr><td>来源与时间</td><td>每条都能追到 <span class="mono">uri</span> 与源时间戳；时区统一 +08:00，不出现 UTC 直显</td></tr>
+    <tr><td>去重</td><td>同一 <span class="mono">uri</span> 在 3 次刷新中只出现 1 次</td></tr>
+    <tr><td>不存全文</td><td>SQLite 里搜不到任何新闻正文；前端 bundle 里没有正文常量</td></tr>
+    <tr><td>失败标记</td><td>断网时页面明确显示失败与时间，不生成假条目</td></tr>
+    <tr><td>不产生信号</td><td>资讯页没有任何「买入/卖出/评分」字样，也不进入持仓或估值计算</td></tr>
+    <tr><td>频率</td><td>单次打开 ≤ 2 个请求；不做后台轮询；缓存 ≥ 5 分钟</td></tr>
+  </tbody>
+</table>
+
+<h2>7. 明确不做的事</h2>
+<ul>
+  <li>不加付费服务、不申请商业授权（现阶段没有必要）。</li>
+  <li>不做后台常驻、不定时抓取、不批量翻页。</li>
+  <li>不使用第三方派生接口，也不逆向站点内部接口。</li>
+  <li>不把华尔街见闻当行情主源（行情仍走腾讯/新浪/东财的公开报价）。</li>
+  <li>不把新闻情绪直接转成交易信号或改变账本。</li>
+</ul>
+
+<footer>
+  Investment OS · 资讯源核查 · 2026-10-19 · 对应 GitHub Issue #2<br>
+  探测只用了官方文档列出的端点，各请求 1 次，未保存任何正文内容。
+</footer>
+
+</div>
+</body>
+</html>

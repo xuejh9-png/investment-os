@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock_ana v2.0 · 阶段 A 只读盘点与可信度审查</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#101828; --ink-2:#475467; --ink-3:#667085;
+    --line:#e4e7ec; --accent:#2b59ff; --ok:#067647; --ok-bg:#ecfdf3;
+    --warn:#b54708; --warn-bg:#fffaeb; --bad:#b42318; --bad-bg:#fef3f2;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.72 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 28px 80px}
+  header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+  .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
+  h1{font-size:31px;line-height:1.28;margin:0 0 12px;letter-spacing:-.02em}
+  .sub{color:var(--ink-2);font-size:14px}
+  .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12px;color:var(--ink-2);background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:3px 11px}
+  .verdict{margin:28px 0 34px;border:1px solid #f5c2b8;background:var(--bad-bg);
+    border-radius:14px;padding:20px 22px}
+  .verdict h2{margin:0 0 8px;font-size:16px;color:var(--bad);letter-spacing:.02em}
+  .verdict p{margin:0;color:#5c1f16;font-size:15px}
+  .verdict strong{color:#7a271a}
+  h2{font-size:20px;margin:42px 0 14px;letter-spacing:-.01em}
+  h3{font-size:15px;margin:24px 0 8px;color:var(--ink)}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0 10px 22px;padding:0}
+  li{margin:5px 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:16px 0}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--ink-3);font-weight:600;font-size:12.5px;background:#fbfcfd}
+  tr:last-child td{border-bottom:none}
+  code,.mono{font-family:var(--mono);font-size:12.5px}
+  code{background:#f2f4f7;border:1px solid #eaecf0;border-radius:5px;padding:1px 5px}
+  pre{margin:11px 0;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px 16px;
+    overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.62}
+  pre .c{color:#94a3b8}
+  pre .r{color:#fca5a5}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;font-weight:600}
+  .tag.bad{background:var(--bad-bg);color:var(--bad)}
+  .tag.warn{background:var(--warn-bg);color:var(--warn)}
+  .tag.ok{background:var(--ok-bg);color:var(--ok)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:16px 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .kpi .n{font-size:24px;font-weight:650;letter-spacing:-.02em;margin:2px 0 4px}
+  .kpi .l{font-size:12px;color:var(--ink-3)}
+  .kpi .v{font-size:12.5px;color:var(--ink-2);margin-top:6px}
+  blockquote{margin:14px 0;padding:12px 16px;border-left:3px solid #cbd5e1;color:var(--ink-2);background:#fbfcfd}
+  .note{font-size:13px;color:var(--ink-3)}
+  .num{font-variant-numeric:tabular-nums}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Investment OS · 量化研究审计 · 阶段 A</div>
+  <h1>Stock_ana v2.0 只读盘点与可信度审查</h1>
+  <div class="sub">审查对象：本机微信收到的 <span class="mono">Stock_ana_v2.0.zip</span>（8.33 MB / 49 个条目 / 35 个 Python 文件 / 4,498 行）</div>
+  <div class="meta">
+    <span class="chip">审计日期 2026-10-19</span>
+    <span class="chip">只读，未运行训练，未改动原包</span>
+    <span class="chip mono">sha256 8de45a6c…984ddf</span>
+    <span class="chip">关联 Issue #3 · 阶段 A</span>
+  </div>
+</header>
+
+<div class="verdict">
+  <h2>结论：代码在，数据不在；四项指标不能成立，保留「未通过验证」</h2>
+  <p>
+    原工程没有丢，<strong>训练、预测、回测、看板、跟踪脚本全都在</strong>。但随包交付的只有模型权重和一份
+    <code>metrics.json</code>：<strong>没有数据湖、没有逐日 IC、没有净值曲线、没有成交记录</strong>，
+    所以那四个数字<strong>无法从交付物复算</strong>。更关键的是代码里有两处确定的前视泄漏
+    （估值与资金流按「今天」的截面合并进全部历史），v7b 的 0.0816 与 0.63% 正好建立在这两个特征上。
+    在补齐数据并重跑之前，任何引用都应标注「未通过独立验证」。
+  </p>
+</div>
+
+<h2>0. 先回答「模型是不是丢了」</h2>
+<div class="panel">
+  <p><strong>没丢。</strong>Issue #3 里点名的九个文件，除 <code>ml/data</code> 为空以外全部存在：</p>
+  <table>
+    <thead><tr><th>点名文件</th><th>结果</th><th>作用（代码自述）</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">ml/train.py</td><td><span class="tag ok">存在</span> 9,720 B</td><td>8 个月滚动验证 + 四系统擂台，按 IC 选冠军后全量重训</td></tr>
+      <tr><td class="mono">ml/markov.py</td><td><span class="tag ok">存在</span> 8,115 B</td><td>个股 250 日转移特征 + 市场三状态 HMM</td></tr>
+      <tr><td class="mono">ml/predict.py</td><td><span class="tag ok">存在</span> 7,745 B</td><td>每日打分，可交易域过滤，写 <code>latest_scores.csv</code></td></tr>
+      <tr><td class="mono">ml/low_model.py</td><td><span class="tag ok">存在</span> 9,098 B</td><td>次日低点分位模型（P15/P30）</td></tr>
+      <tr><td class="mono">build_dashboard.py</td><td><span class="tag ok">存在</span> 40,056 B</td><td>静态看板生成器</td></tr>
+      <tr><td class="mono">ml/update_daily.py</td><td><span class="tag ok">存在</span> 4,861 B</td><td>收盘后增量补 15 根 K 线 → 重建因子</td></tr>
+      <tr><td class="mono">ml/watch_live.py</td><td><span class="tag ok">存在</span> 3,144 B</td><td>盘中盯盘</td></tr>
+      <tr><td class="mono">ml/track.py</td><td><span class="tag ok">存在</span> 2,016 B</td><td>Top50 历史 × 面板未来 3 日收益，回填「实盘跟踪」</td></tr>
+      <tr><td class="mono">ml/data/</td><td><span class="tag bad">空目录</span></td><td>日 K 数据湖、因子面板、资金流、估值、HMM 状态全都不在</td></tr>
+    </tbody>
+  </table>
+  <p class="note">另外 3 个模型权重是在的：<code>model_3.txt</code> 2.9 MB、<code>low_model_p15/p30.txt</code> 各 2.5 MB、<code>tcn.pt</code> 256 KB。
+  也就是说「模型能打分」，但「打分对不对」没有材料可查。</p>
+</div>
+
+<h2>1. 交付物盘点：能复现的和不能复现的</h2>
+<div class="grid">
+  <div class="kpi"><div class="l">Python 源码</div><div class="n">35 个 / 4,498 行</div><div class="v">训练、因子、回测、看板、AI 管家齐全</div></div>
+  <div class="kpi"><div class="l">已训练权重</div><div class="n">4 个文件 / 8.1 MB</div><div class="v">LGBM ×3 + TCN ×1，可直接 <code>predict</code></div></div>
+  <div class="kpi"><div class="l">回测原始产物</div><div class="n">0 份</div><div class="v">无 <code>validation_curve.csv</code>、无 <code>monthly_ics.csv</code>、无成交明细</div></div>
+  <div class="kpi"><div class="l">数据湖</div><div class="n">0 个文件</div><div class="v"><code>ml/data</code> 与 <code>data</code> 都是空的</div></div>
+</div>
+
+<h3>为什么这决定了一切</h3>
+<p>
+  <code>train.py</code> 的最终产物有四份：<code>model_3.txt</code>、<code>features.json</code>、
+  <code>metrics.json</code>、<code>validation_curve.csv</code>（逐日 IC 与超额）和 <code>monthly_ics.csv</code>。
+  前三个在包里，后两个<strong>不在</strong>。这两个文件恰恰是唯一能证明「0.0816 是跑出来的，不是抄进来的」的东西。
+</p>
+<p>
+  没有 <code>ml/data</code>，也无法重跑：<code>panel.parquet</code>、<code>daily/*.parquet</code>、
+  <code>fundflow_factors.parquet</code>、<code>valuation_tx.csv</code>、<code>hmm_state.csv</code>
+  全部缺失，而它们依赖 TickFlow API Key（<code>.env</code> 里是占位符 <code>tk_YOUR_TICKFLOW_API</code>）。
+</p>
+
+<h2>2. 那四个数字，到底是什么</h2>
+<p>先把定义摆正——这不是文字游戏，四项里有三项被外部引用时都换了意思。</p>
+<table>
+  <thead><tr><th style="width:22%">对外说法</th><th style="width:33%">代码里的真实定义</th><th>为什么不能照字面引用</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>平均 IC 0.0816</strong></td>
+      <td>逐日截面 <strong>Spearman(模型分, 未来 3 日收益)</strong> 的均值（<code>train.py:124</code>、<code>factors.py:57</code>）</td>
+      <td>是「未来 3 日」不是「次日」；且 3 日窗口逐日重叠，相邻样本高度相关，有效独立样本约为名义的 1/3</td>
+    </tr>
+    <tr>
+      <td><strong>方向准确率 83.9%</strong></td>
+      <td><code>IC为正的天数占比</code>：8 个月里 IC &gt; 0 的<strong>交易日占比</strong>（<code>train.py:143</code>）</td>
+      <td><strong>不是涨跌预测准确率。</strong>它衡量「排序方向对的天数」，且同样被重叠窗口拉高</td>
+    </tr>
+    <tr>
+      <td><strong>Top50 未来 3 日超额 0.63%</strong></td>
+      <td>每日 Top50 的 3 日收益均值 − 当日全市场 3 日收益均值（<code>train.py:126-129</code>）</td>
+      <td>零成本、零冲击、每日全换仓、未剔除涨跌停与停牌；0.63%/3 日 ≈ 0.21%/日，年化四成以上，不可能直接落地</td>
+    </tr>
+    <tr>
+      <td><strong>最大回撤 −71.11%</strong></td>
+      <td><code>cumsum(每日超额) − 历史峰值</code> 的最小值（<code>train.py:139-140</code>）</td>
+      <td>是<strong>「合成超额曲线」的点数回撤</strong>，不是账户净值回撤；cumsum 把重叠 3 日收益按日累加，约放大 3 倍</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>把 −71.11% 翻译成人话</h3>
+<div class="panel">
+  <p>该曲线终点是 <span class="num">+93.93%</span>，从峰值回撤 <span class="num">71.11</span> 个百分点。
+  如果硬把它当净值曲线读（1.939 → 1.228），相当于账户口径回撤约 <strong>−36.7%</strong>。
+  这仍然是一个「必须停手复盘」的幅度，但和「−71% 亏掉七成本金」完全不是一回事。</p>
+  <p class="note">而且这条曲线本身还被重叠窗口放大了约 3 倍：真实日均超额更接近 0.21%，8 个月累计更接近 +31% 而不是 +94%。</p>
+</div>
+
+<h3>重叠窗口怎么放大数字</h3>
+<svg viewBox="0 0 680 190" width="100%" style="max-width:680px;display:block;margin:8px 0 2px" role="img" aria-label="3 日重叠窗口示意图">
+  <rect x="0" y="0" width="680" height="190" fill="#ffffff" rx="12" stroke="#e4e7ec"/>
+  <text x="20" y="30" font-size="12.5" fill="#667085">T 日</text>
+  <text x="140" y="30" font-size="12.5" fill="#667085">T+1</text>
+  <text x="260" y="30" font-size="12.5" fill="#667085">T+2</text>
+  <text x="380" y="30" font-size="12.5" fill="#667085">T+3</text>
+  <text x="500" y="30" font-size="12.5" fill="#667085">T+4</text>
+  <g>
+    <rect x="18" y="44" width="330" height="20" rx="6" fill="#dbe6ff"/>
+    <text x="24" y="58" font-size="11.5" fill="#2b59ff">T 日的「未来 3 日」</text>
+    <rect x="138" y="72" width="330" height="20" rx="6" fill="#c7d8ff"/>
+    <text x="144" y="86" font-size="11.5" fill="#2b59ff">T+1 日的「未来 3 日」</text>
+    <rect x="258" y="100" width="330" height="20" rx="6" fill="#aec6ff"/>
+    <text x="264" y="114" font-size="11.5" fill="#1d3fb8">T+2 日的「未来 3 日」</text>
+  </g>
+  <line x1="18" y1="136" x2="640" y2="136" stroke="#e4e7ec"/>
+  <text x="18" y="158" font-size="12" fill="#475467">相邻两天共用 2/3 的收益区间 → 日度 IC 序列高度自相关 → 「IC 为正的天数占比」被系统性抬高，累计超额约放大 3 倍。</text>
+  <text x="18" y="176" font-size="12" fill="#475467">正确做法：用不重叠的 3 日区间（每 3 天取 1 个样本），或直接把调仓周期定为 3 日。</text>
+</svg>
+
+<h2>3. 两处确定的前视泄漏</h2>
+<p>这两处不是「可能有」，是把未来的数值当成了历史特征，代码路径可以指到行。</p>
+
+<h3>① 估值因子：把今天的 PE/PB 填进全部历史</h3>
+<pre><span class="c"># fetch_valuation_tx.py:42,52 —— 只按「当前成交额前 500 只」拉一次快照，文件里没有日期列</span>
+top = last.nlargest(500, "log_amt_5")["symbol"].tolist()
+df.to_csv(os.path.join(OUT, "valuation_tx.csv"), ...)
+
+<span class="r"># train.py:84 —— 按 symbol 合并，没有 trade_date</span>
+df = df.merge(val, on="symbol", how="left")</pre>
+<p>
+  结果：2019 年某一天的样本，拿到的是 <strong>2026 年 9 月的 PE/PB</strong>。模型因此学会「用今天的估值去解释五年前的三日涨跌」。
+  v7 / v7b 相对 v6 的 IC 提升（0.0756 → 0.0782 → 0.0816）正来自这两个特征，所以<strong>冠军排名本身不成立</strong>。
+  作者在《关键技术》第 6 节已自认这一点（"估值因子为当前快照…有前视风险"），但训练代码没有修。
+</p>
+
+<h3>② 资金流因子：同样只有「最新一天」</h3>
+<pre><span class="c"># fetch_fundflow_sina.py:82,92 —— 每只股票只保留最新一行的当天值 + 近 5/20 日均值</span>
+latest = df.iloc[0]  # 新浪按日期倒序
+...
+ff.to_parquet(os.path.join(ML, "data", "fundflow_factors.parquet"))
+
+<span class="r"># train.py:76 —— 仍然只按 symbol 合并</span>
+df = df.merge(ff, on="symbol", how="left", suffixes=("", "_ff"))</pre>
+<p>
+  v6 的 IC 从 0.0623 跳到 0.0756，靠的就是这 6 个「未来才知道」的列。同时这份因子的股票池是
+  <strong>按最后一天成交额取前 2000 只</strong>（<code>fetch_fundflow_sina.py:54</code>），又是一层选择偏差。
+</p>
+
+<h3>③ HMM 状态：全样本拟合，状态标签带未来信息</h3>
+<pre><span class="c"># markov.py:91-92 —— 用全部历史（含回测期）拟合，再对同一批数据解码</span>
+hmm.fit(Xs)
+states = hmm.predict(Xs)</pre>
+<p>
+  v7b 的「状态加权」用这些标签给训练样本加权（<code>train.py:115-117</code>），而标签本身见过未来。
+  代码里 <code>markov.py:116</code> 另做了一次「前 80% 拟合」的样本外考试，结论写在《关键技术》里：
+  状态一致率只有 <strong>12–14%</strong>——作者知道它不稳，但生产文件用的仍是全样本版本。
+</p>
+
+<h2>4. 还有五处会让结果偏乐观的地方</h2>
+<table>
+  <thead><tr><th style="width:26%">问题</th><th style="width:36%">证据</th><th>影响</th></tr></thead>
+  <tbody>
+    <tr><td>幸存者偏差</td><td><code>pull_all.py:21</code> 股票池取自 <code>2026_09_08/all_quotes_fixed.csv</code>（单日快照）</td><td>退市、长期停牌、当年 ST 的票不在样本里，收益被系统性抬高</td></tr>
+    <tr><td>前复权口径</td><td><code>pull_all.py:33</code> <code>adjust="forward"</code></td><td>历史价格水平随未来分红送转变化，影响 <code>pos_250</code>、<code>ma_dev</code> 等水平型特征</td></tr>
+    <tr><td>训练标签越界</td><td><code>train.py:110</code> 训练集到「上月最后一天」，标签却用之后 3 日收益</td><td>每月最后 3 天的标签落进测试月，边界轻微泄漏</td></tr>
+    <tr><td>冠军在同一窗口选出</td><td><code>train.py:149</code> 按同一 8 个月窗口的 IC 选冠军，再报这个冠军的成绩</td><td>四选一的最优值 = 选择偏差，报告值天然高于真实期望</td></tr>
+    <tr><td>零成本、零约束</td><td>回测循环只算 <code>fwd_ret_3</code> 均值差</td><td>无佣金/印花税/冲击成本，无涨跌停买不进、无停牌，每日 100% 换手</td></tr>
+  </tbody>
+</table>
+
+<h2>5. SP2 的「净期望 +0.90%/笔」自己也对不上</h2>
+<div class="panel">
+  <p><code>sp2_engine.json</code> 写的是：<code>exp_tp3sl8 = 0.009</code>、<code>win_rate = 0.759</code>、
+  <code>fill_rate = 0.357</code>。按它自己给的止盈 3% / 止损 8% 与 75.9% 胜率做一次小学算术：</p>
+  <pre>0.759 × (+3%) + 0.241 × (−8%) = +2.277% − 1.928% = <span class="r">+0.349%</span> / 笔</pre>
+  <p>不是 +0.90%。反过来，若按《使用指南》写的「止损 −3% 是铁纪律」：</p>
+  <pre>0.759 × (+3%) + 0.241 × (−3%) = <span class="c">+1.55%</span> / 笔（同样对不上 0.90%）</pre>
+  <p>
+    两个口径都推不出 0.90%，说明这个数字来自更复杂的退出逻辑（移动止盈、分批、卡尔曼平滑层），
+    而<strong>那部分没有成交明细可以复核</strong>。再乘上 35.7% 的成交率，每个「信号」的真实期望只有
+    <strong>约 +0.32%</strong>，而不是每笔 +0.90%。
+  </p>
+</div>
+
+<h2>6. 阶段 B：界面怎么做才不骗人</h2>
+<p>按 Issue #3 的要求，阶段 B 只给方案、不施工。核心原则：<strong>把「研究中的模型」和「已核实的持仓」彻底隔开</strong>。</p>
+<div class="panel">
+  <h3>页面结构（常驻左栏新增「量化研究」）</h3>
+  <ul>
+    <li><strong>顶部状态条</strong>：<span class="tag warn">未通过验证</span> + 原因一句话 + 「查看审计报告」链接。没有通过验证前，任何收益数字都不得出现在首屏。</li>
+    <li><strong>试验卡</strong>：试验 ID / 策略版本 / 样本期 / 训练-验证-测试区间 / 数据来源 / 基准 / 成本假设 / 换手 / 样本外表现。字段缺失就显示「未记录」，不填 0。</li>
+    <li><strong>曲线区</strong>：只有真实净值序列才画线；没有序列时画空状态 + 「缺什么才能画」。</li>
+    <li><strong>预测日历</strong>：每天 Top50 名单、实际 3 日收益、是否命中，可回溯到具体交易日。</li>
+    <li><strong>与持仓的边界</strong>：模型结果只能出现在「候选排序」旁路，标注「研究中 · 需人工复核」，<strong>不进估值、不进收益率、不改账本</strong>。</li>
+  </ul>
+  <h3>先决条件（缺一不可）</h3>
+  <ol>
+    <li>补齐数据湖或提供可重放的 <code>panel.parquet</code>；</li>
+    <li>修掉估值 / 资金流 / HMM 三处泄漏后重跑，产出 <code>validation_curve.csv</code> 与 <code>monthly_ics.csv</code>；</li>
+    <li>用<strong>不重叠</strong>的 3 日窗口重算 IC、胜率、累计超额与回撤；</li>
+    <li>加入成本、涨跌停、停牌约束，给出可交易组合的真实权益曲线；</li>
+    <li>与「简单规则 / 传统因子」基线同窗口对比，跑不赢就不上线。</li>
+  </ol>
+</div>
+
+<h2>7. 下一步（建议顺序）</h2>
+<ol>
+  <li><strong>先修泄漏再谈成绩</strong>：估值与资金流改成按 <code>(symbol, trade_date)</code> 的 <code>merge_asof</code> 历史表；HMM 改成滚动/扩展窗口拟合。工作量约 2–3 天，不需要 GPU。</li>
+  <li><strong>重建验证口径</strong>：不重叠 3 日窗口 + 成本模型 + 可交易约束，产出逐日曲线。这是唯一能让「回撤到底多高」有答案的路径。</li>
+  <li><strong>阶段 B 界面</strong>：等上面两项有真实产物再开工，避免做一个漂亮的空壳。</li>
+  <li><strong>短期给负责人的一句话</strong>：这套模型目前<strong>不能</strong>作为买卖依据；它能做的是「候选排序的参考」，而且要先证明修完泄漏还有效。</li>
+</ol>
+
+<h2>附录：证据与复现命令</h2>
+<pre><span class="c"># 原包（只在临时目录展开，未改动原件）</span>
+~/Library/Containers/com.tencent.xinWeChat/.../msg/file/2026-10/Stock_ana_v2.0.zip
+sha256 8de45a6cf4bbc07fceb046703ae408f8c25359b7ff8f19f6cc68c3c823984ddf
+
+<span class="c"># 关键文件指纹</span>
+ml/model/metrics.json   2cdb2e34227b2a742ee6cefca87d878e3b5ad9ae68d8b50a86ef50d6cfc3ea73
+ml/train.py             f81d758947ae2a3c1a960b0511f392d11d0d7936b3ee3762c6e9ebcbc290db86
+ml/factors.py           5f857204733fd7b86593d8b563576bfae5e540bdb848b27bd83d71f3f7654b29
+ml/markov.py            c3dfd2787a89e2e9d8de6606cf6c20ec569a77a3452beb58eb81df7ad58c60a6
+
+<span class="c"># 本次没有执行的命令（需要数据湖 + TickFlow Key）</span>
+python ml/train.py        <span class="c"># 未执行：ml/data 为空</span>
+python ml/predict.py      <span class="c"># 未执行：同上</span></pre>
+<p class="note">
+  说明：审计全程只读。原包未解压进项目目录，未安装其依赖，未调用 TickFlow。
+  <code>.env</code> 内为占位符 <code>tk_YOUR_TICKFLOW_API</code>，不含真实密钥。
+</p>
+
+<footer>
+  Investment OS · 阶段 A 审查报告 · 生成于 2026-10-19 · 对应 GitHub Issue #3<br>
+  本报告只陈述代码事实与口径差异，不构成投资建议，也不对模型未来表现作任何判断。
+</footer>
+
+</div>
+</body>
+</html>

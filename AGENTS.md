@@ -131,10 +131,13 @@ cd frontend && npm run test                                # 前端（Node 内�
     两个不同路径打开同一个库会产生两个 WAL 文件，可能损坏数据。
     `.../com.investmentos.desktop-dev/` 是**开发端到端测试用的隔离库**，刻意独立，不要合并、也不要让它指向正式库。
 12. **不得删除或清理 `~/Desktop/InvestmentOS_backups/`**：那是可回滚备份。
-13. **用户可见的启动入口只允许一个**：`/Applications/Investment OS.app`。
-    录入通道（`launcher/打开录入台.command` / `InvestmentOSLauncher`）必须保持"不做图标、不打包 .app"。
-    **不得再新建任何看起来像"软件本体"的桌面入口/`.app`/根目录入口页** ——
-    历史上正是"两个同名入口"让负责人以为版本乱了（见 `CURRENT_TASK.md` L-13）。
+13. **只有一个软件安装**：`/Applications/Investment OS.app`。
+    允许在 `~/Desktop` 放**一个**指向它的快捷入口 `Investment OS — 启动`（符号链接/别名），
+    由 `desktop/scripts/install-app.sh` 幂等创建——这是负责人 2026-10-19 的明确要求。
+    但仍**不得**：复制第二份 `.app`；覆盖/移动同名项目文件夹 `~/Desktop/Investment OS`；
+    把录入通道做成图标或 `.app`；新建根目录入口页。
+    历史上"两个同名入口"让负责人以为版本乱了（见 `CURRENT_TASK.md` L-13），
+    所以入口必须**名字可区分、目标唯一**。
 14. **不得删除 `frontend/`**：它不是"又一个网页版"，而是 `/Applications/Investment OS.app` 界面的源码
     （`tauri.conf.json` 的 `frontendDist` 指向 `frontend/dist`）。删了就无法重建软件界面。
 

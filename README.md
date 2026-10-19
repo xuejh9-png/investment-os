@@ -100,11 +100,14 @@
 冻结的 Python 只读服务：`investment-os` 8.8 MB + `investment-os-bridge` 16 MB）。
 双击即开，只读——它不会改账本。
 
+磁盘上只有这一份应用；桌面上另有一个**指向它的快捷入口** `Investment OS — 启动`
+（符号链接，不是第二份 `.app`），由 `desktop/scripts/install-app.sh` 幂等创建。
+
 但只读的软件没法记账，所以保留一条**不做成图标**的录入通道：
 
 | | 入口 | 能做什么 | 数据来源 |
 |---|---|---|---|
-| **软件（唯一可见入口）** | `/Applications/Investment OS.app` | 看：持仓 / 观察池 / 事件 / 复盘。**只读** | 正式账本（只读服务） |
+| **软件（唯一安装）** | `/Applications/Investment OS.app`；桌面快捷入口 `Investment OS — 启动` 指向它 | 看：持仓 / 观察池 / 事件 / 复盘。**只读** | 正式账本（只读服务） |
 | 录入通道（隐藏） | 双击项目内 `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`） | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） |
 
 两者读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
@@ -119,12 +122,13 @@
 
 ### 5.0 日常怎么用（非技术路径）
 
-- **看数字** → 双击「应用程序」里的 **Investment OS**（或启动台搜索）。这是唯一的软件。
+- **看数字** → 双击桌面的 **Investment OS — 启动**，或「应用程序」里的 **Investment OS**。
+  两者打开的是同一份 `/Applications/Investment OS.app`，不是两个版本。
   首次打开如果 macOS 问权限，点允许。
 - **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击项目里的
   `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
   它会启动本地服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机），用完 `Ctrl-C` 结束。
-  这条通道**刻意不放桌面图标**，避免再出现第二个叫 "Investment OS" 的东西。
+  这条通道**刻意不放桌面图标**，避免和软件本体混淆。
 - 项目外的 `InvestmentOS_backups` 是可回滚备份，**不要删**。
 
 ### 5.1 录入通道（内部叫 Streamlit 版；开发时手动跑）
@@ -179,6 +183,15 @@ bash desktop/scripts/build-app.sh
 
 构建产物在 `desktop/src-tauri/target/release/bundle/{macos,dmg}/`；
 **已安装的那一份在 `/Applications/Investment OS.app`**（用 `ditto` 复制，签名与字节均已校验一致）。
+
+安装/更新（幂等，含桌面快捷入口）：
+
+```bash
+bash desktop/scripts/install-app.sh                  # 未安装，或已装版本与构建一致
+bash desktop/scripts/install-app.sh --replace        # 已装不同版本：旧包先移到备份目录
+bash desktop/scripts/install-app.sh --shortcut-only  # 只补/校验桌面入口
+```
+
 重装覆盖 / 卸载方式见 [`desktop/README.md`](desktop/README.md)。
 
 ### 5.4 数据、备份、恢复
@@ -285,11 +298,14 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 
 - **已安装**：`/Applications/Investment OS.app`（`ditto` 复制，`investment-os` 与 `investment-os-bridge`
   与构建产物逐一哈希比对一致）。
+- **桌面快捷入口**：`~/Desktop/Investment OS — 启动` → `/Applications/Investment OS.app`（符号链接，
+  不是第二份应用）。由 `desktop/scripts/install-app.sh` 幂等创建；项目文件夹 `~/Desktop/Investment OS`
+  保持原样，不会被覆盖或移动。
 - **录入通道启动器**：[`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本，唯一源）
   与同目录的 `打开录入台.command`（双击用）。
   它负责：定位项目、**功能性**自检 Python 能跑、检查正式账本存在、端口占用检查、日志轮转、
   显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 绑定并打开浏览器。
-  **不再打包成 `.app`**（原先那个桌面图标已移除并备份），因此也不需要临时签名。
+  **录入通道不再打包成 `.app`**（原先那个“录入台”桌面图标已移除并备份）；软件本体的桌面入口见上一条。
 
 ## 11. 已知风险与未解决问题
 
@@ -308,8 +324,8 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
   `INSERT OR REPLACE schema_meta`，因此桌面软件启动时会向正式账本写入（幂等）。对外只暴露查询接口，
   但"只读"是接口层面的，不是文件层面的。若要求严格只读，需单独改造。
 - **权限**：软件本体与正式账本都在不受 macOS 隐私保护的位置（`/Applications` 与
-  `~/Library/Application Support`），双击即可用。录入通道在终端里跑，天然继承终端的「桌面」访问权限，
-  不再需要为应用单独授权（此前的 TCC 提示问题随桌面 `.app` 一起消失）。
+  `~/Library/Application Support`），双击即可用。桌面入口只是指向 `/Applications` 的符号链接，
+  不引入额外的 TCC 授权；录入通道在终端里跑，天然继承终端的「桌面」访问权限。
 - ~~账本已分叉为三份~~ **已解决**：三份内容其实逐行相同（哈希不同是 SQLite 文件布局所致），
   现已单一化到 `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`。
   开发用的 `...desktop-dev` 保留为隔离测试库（刻意不是副本）。

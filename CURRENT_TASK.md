@@ -23,9 +23,170 @@
 
 # 当前任务
 
+## T-2026-10-19-01 盘中行情缺失排查 + Mac 桌面启动入口（GitHub Issue #1）
+
+- **状态**：A/B 已完成；C 等待负责人批准（方案见下）
+- **负责人**：你（2026-10-19「起来干活儿」+ GitHub Issue #1）
+- **执行**：阿布（WorkBuddy）
+- **创建日期**：2026-10-19
+- **优先级**：高
+
+### 任务目标
+
+① 查清桌面版“看不到实时盘面”的真实原因，给出可核对证据；
+② 在 Mac 桌面提供一个可双击、指向唯一正式应用的入口；
+③ 给出盘中行情的方案、数据源、验收口径与成本，批准后再开发。
+
+### 关键结论（先看这里）
+
+1. **不是行情源坏了**：2026-10-19 11:36 用项目自己的 Provider 实抓，600519 = 1337.37、
+   159567 = 0.659，与腾讯公开行情一致。腾讯 / 新浪 / 东财三个免费源当前都可用。
+2. **是“没人去抓”**：账本里 `job_runs` 只有 3 次刷新，全部发生在 2026-10-09；`quotes_daily`
+   最新日期停在 2026-10-09，此后 10 天没有任何刷新任务。系统里没有定时刷新（Gate 3 未做）。
+3. **桌面端根本没有盘中能力**：`investment_os/data/providers/` 只有“日线历史”适配器；
+   桌面桥只有 `/api/snapshot` 等账本只读接口；前端只在启动时取一次快照，没有轮询。
+   冻结 Sidecar 按设计不打包 akshare/pandas，所以它连现有 Provider 都调不到。
+4. **安装的还是 10-10 的旧包**：`/Applications/Investment OS.app` 构建于 2026-10-10 11:46，
+   早于 10-13 的账本迁移与界面修复。当前源码比它新，本轮不重建（C 阶段一起做）。
+5. **桌面入口已恢复**：`~/Desktop/Investment OS — 启动` → `/Applications/Investment OS.app`。
+   实测双击后进程路径确为 `/Applications/...`；二次打开仍 1 个外壳、1 个监听端口。
+
+### 现场证据（2026-10-19 11:33–11:38）
+
+| 项 | 实测 |
+|---|---|
+| 应用 | `/Applications/Investment OS.app`，bundle id `com.investmentos.desktop`，版本 0.1.0，构建时间 2026-10-10 11:46 |
+| 启动路径 | 通过桌面入口打开后：`/Applications/Investment OS.app/Contents/MacOS/investment-os` |
+| 账本 | `~/Library/Application Support/com.investmentos.desktop/data/investment_os.db`，`db_readable: true` |
+| 报价日期 | 桥接 `/api/health` 返回 `trading_day: 2026-10-09` |
+| 刷新记录 | 3 次，均为 2026-10-09；最后一次 09:09:12Z，`status: success`，`rows_written: 8` |
+| 历史失败原因 | 2026-10-09 两次 `partial`：`push2his.eastmoney.com` 经代理 `RemoteDisconnected`；Tencent 回退成功/失败混合，失败时写入 `offline_demo_fixture` |
+| 当前真实行情 | 600519 1337.37 @ 2026-10-19 11:36:27（腾讯），前收 1329.00，+0.63%，成交额 33.60 亿 |
+| 当前真实行情 | 159567 0.659 @ 2026-10-19 11:36:03（腾讯），前收 0.659，0.00% |
+| 当前真实行情 | 000001 上证 3722.20 @ 2026-10-19 11:36:00（腾讯），前收 3716.28，+0.16% |
+| 项目 Provider | 600519 / 159567 均返回 `data_date=2026-10-19`，收盘价与上面一致（`AKShare/Eastmoney`） |
+| 账本一致性 | 启动 App 前后用 `iterdump()` 逐语句比对：**59 条语句完全一致**（文件哈希变化只是 SQLite 页面布局 / WAL，不代表数据变了） |
+| 账本快照 | `~/Desktop/InvestmentOS_backups/20261019-task1-baseline/investment_os.db` |
+| 进程清理 | 关闭 App 后 `investment-os` / `investment-os-bridge` 均为 0，监听端口释放 |
+
+### 修改范围
+
+- 新增：`desktop/scripts/install-desktop-shortcut.sh`、`desktop/scripts/install-app.sh`
+- 修改：`README.md`、`AGENTS.md`、`desktop/README.md`、`CURRENT_TASK.md`
+- 环境动作：创建 `~/Desktop/Investment OS — 启动` 符号链接；启动 / 退出 App 做验证；
+  生成账本一致性快照（只读备份）
+- **不改**：账本 schema、会计口径、`investment_os/` 任何 Python 代码、`frontend/`、`tests/`、
+  `investment_os/api/`（C 阶段才动，且需批准）
+
+### 验收标准
+
+A（调查）
+
+1. 已安装应用、bundle id、构建日期、实际启动路径均有实测证据。
+2. 账本路径、`job_runs`、`quotes_daily` 最新日期、历史失败原因均有证据。
+3. 至少 1 只 A 股 + 1 只 ETF 的真实报价（来源、报价时间、抓取时间、价格），且与项目 Provider 交叉核对。
+4. 明确区分「日线刷新没跑」与「盘中能力未实现」。
+
+B（桌面入口）
+
+5. `/Applications/Investment OS.app` 仍是唯一安装；桌面只有一个 `Investment OS — 启动` 指向它。
+6. 项目文件夹 `~/Desktop/Investment OS` 未被覆盖、移动或删除。
+7. 双击入口后进程路径是 `/Applications/...`；二次打开仍为 1 个外壳、1 个监听端口。
+8. 关闭后无残留进程 / 端口。
+9. 入口创建幂等，并纳入 `desktop/scripts/install-app.sh` 安装 / 更新流程。
+10. 旧「桌面不允许图标」的文档规则已更新，单软件安装原则保留。
+
+C（盘中行情）
+
+11. 方案、数据源、验收口径、成本经负责人确认后，才进入开发。
+
+### 影响范围声明
+
+- 数据影响：只读查询；启动 App 会触发 `Repository.__init__` 的幂等 `schema_meta` 写入（L-9），
+  已用快照与逐语句比对证明业务数据未变。
+- 对外影响：桌面多一个快捷入口；新增两个安装脚本；文档规则更新。
+- 回归面：无 Python / 前端源码改动；Python `32 passed, 1 skipped`、前端 `14 passed` 保持不变。
+- 回滚方式：删除 `~/Desktop/Investment OS — 启动`；`git checkout -- README.md AGENTS.md desktop/README.md CURRENT_TASK.md`；
+  删除两个新脚本；账本无需回滚（内容一致），如需可用快照覆盖。
+
+### 测试要求 / 实跑结果
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| Python 回归 | `./.venv/bin/python -m pytest -q --basetemp=./.pytest-tmp` | 32 passed, 1 skipped |
+| 前端纯函数 | `cd frontend && npm run test` | 14 passed |
+| 入口幂等 | `bash desktop/scripts/install-app.sh --shortcut-only` | 已存在且指向正确 |
+| 安装幂等 | `bash desktop/scripts/install-app.sh` | 版本一致，跳过复制 |
+| 单实例 | 连续 `open` 两次后 `pgrep` / `lsof` | 1 个外壳、1 个监听端口 |
+| 退出清理 | `pkill` 后 `pgrep` / `lsof` | 0 残留 |
+| 账本一致性 | `iterdump()` 比对 | 59 条语句一致 |
+
+### C 阶段方案（待批准，尚未动代码）
+
+**目标**：打开软件能看到 A 股 + 场内 ETF + 三大指数的最新可用盘中报价，
+含最新价、涨跌幅、成交额（若源提供）、行情时间、抓取时间、提供方；
+正确区分交易中 / 午休 / 已收盘；过期要给明确警告。
+
+**数据源（全部免费、无需密钥，已实测可用）**
+
+- 主源：腾讯 `qt.gtimg.cn`（GBK，批量，字段含价格 / 前收 / 成交额 / 行情时间；实测延迟约 3 秒）
+- 备源 1：新浪 `hq.sinajs.cn`（需 `Referer`，字段齐全）
+- 备源 2：东方财富 `push2.eastmoney.com`（JSON，需 `secid` 映射）
+
+**架构（不碰正式估值，不写账本）**
+
+1. Sidecar 内新增 stdlib-only 的盘中报价模块（`urllib` + `json` / GBK 解析），
+   不引入 akshare/pandas，不新增依赖。
+2. 新增 `GET /api/quotes` 只读端点，沿用现有 token 鉴权与回环绑定；内存缓存 TTL ≈ 55 秒，不落盘。
+3. 前端新增「行情」页（左侧栏一级入口），交易时段约 60 秒轮询 + 手动刷新；
+   `document.visibilityState` 不可见时暂停，关闭窗口即停止。
+4. 盘中价与 `quotes_daily` / 正式估值严格分离：UI 明确标注「盘中参考价，不进入正式估值」。
+5. 故障切换：腾讯失败 → 新浪 → 东财；三者都失败时保留上一笔并标注「已过期 + 数据源失败」，
+   不显示 0、不冒充最新价。
+6. 交易时段按 `Asia/Shanghai`：9:30–11:30、13:00–15:00；午休 / 收盘 / 周末显示「休市」，
+   行情时间早于阈值则标「过期」。
+
+**为什么不做「直接写 SQLite」**：现有桥是只读安全边界，频繁写正式账本会破坏可审计性；
+盘中价只做展示缓存，收盘后的正式日线仍走原有刷新 / 估值链路。
+
+**成本**：免费源 ¥0；不采购任何付费 API。若未来要更稳 / 更细，再单独评估（不擅自开通）。
+
+**验收口径（沿用 Issue #1）**
+
+- 交易时段 3 个标的持续刷新 ≥5 轮，每轮有行情时间 + 抓取时间 + 提供方，可与公开行情核对。
+- 断网：显示旧价 / 错误并继续可用；恢复网络后自动重连。
+- 多次启动 / 退出无僵尸服务。
+- 正式账本逻辑内容与基线一致（`iterdump` 比对），演示数据隔离测试通过。
+- Python / 前端回归测试不下降。
+- 改动涉及 `investment_os/api/` 与前端 `src`，按 AGENTS §3/§10 先批准、后由 Codex 独立审查。
+
+### 已知风险（本任务只给复现，不修）
+
+`investment_os/api/desktop.py:verified_quotes` 先按 `MAX(data_date)` 取最新日期，再过滤演示价。
+**复现（在 `/tmp` 副本上，未动正式库）**：给 600519 插入一条 2026-10-20 的 `offline_demo_fixture` 后，
+当前实现把 600519 整只丢掉；而把「过滤演示价」放到取最新日期之前，能正确回退到 10-09 的 1263.00。
+**当前正式库未触发**：8 个标的在最新日期上都至少有 1 条真实报价。
+**审查意见**：应改成「先过滤演示源，再取每个标的的最新真实日期」；属于估值口径相关改动，
+按 AGENTS §10 单独提 Codex 审查，不与盘中行情混在一起改。
+
+### 遗留问题（新增 / 变化）
+
+| # | 问题 | 状态 |
+|---|---|---|
+| L-17 | 桌面端无盘中行情（Provider / 端点 / 轮询都没有） | **已定位，方案待批准（C）** |
+| L-18 | 无定时刷新；`job_runs` 停在 2026-10-09 | 开放（需 Gate 3，或盘中服务的缓存刷新） |
+| L-19 | 安装包是 2026-10-10 构建，落后当前源码 | 开放：C 阶段一并重建 |
+| L-20 | `verified_quotes` 先取最新日期再过滤演示价 | 开放：已在副本复现，需单独审查 |
+| L-21 | 桥接 token 通过 `--token` 命令行参数传递，会出现在进程列表 | 开放：本地回环 + 短生命周期，风险低，但属安全边界，另行评估 |
+| L-22 | 主 venv 未安装 fastapi / uvicorn，本地无法直接跑 `investment_os/api` | 开放：C 阶段需装 `requirements-desktop.txt`（属依赖新增，需批准） |
+
+---
+
+## 已完成任务（2026-10-13 批次，本轮归档）
+
 ## T-2026-10-13-03 只留一个软件入口 + 同步仓库 + 备好 Codex 审查文件
 
-- **状态**：待验收
+- **状态**：已完成（2026-10-19 归档；负责人已转入新任务，未提出返工）
 - **负责人**：你（2026-10-13 指令：「把网页版给我删除干净，然后同步 git 仓库，
   然后把我之前要求的方便给 codex 审查的文件都做好」）
 - **执行**：阿布（WorkBuddy）
@@ -131,7 +292,7 @@
 
 ---
 
-## 已完成任务
+## 更早的已完成任务
 
 ### T-2026-10-13-02 账本单一化 + 桌面软件就位 + 补护栏测试（Gate 2）
 

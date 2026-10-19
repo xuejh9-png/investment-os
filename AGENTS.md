@@ -133,15 +133,15 @@ cd frontend && npm run test                                # 前端（Node 内�
     两个不同路径打开同一个库会产生两个 WAL 文件，可能损坏数据。
     `.../com.investmentos.desktop-dev/` 是**开发端到端测试用的隔离库**，刻意独立，不要合并、也不要让它指向正式库。
 12. **不得删除或清理 `~/Desktop/InvestmentOS_backups/`**：那是可回滚备份。
-13. **只有一个软件安装**：`/Applications/Investment OS.app`。
-    允许在 `~/Desktop` 放**一个**指向它的快捷入口 `Investment OS — 启动`（符号链接/别名），
-    由 `desktop/scripts/install-app.sh` 幂等创建——这是负责人 2026-10-19 的明确要求。
-    但仍**不得**：复制第二份 `.app`；覆盖/移动同名项目文件夹 `~/Desktop/Investment OS`；
+13. **只有一个真实软件**：`~/Desktop/Investment OS.app`（负责人 2026-10-19 明确要求
+    “直接把软件放桌面”，不要带箭头的快捷方式）。
+    `~/Desktop/Investment OS 源码` 是源码仓库；`~/Desktop/Investment OS`
+    是指向源码的**隐藏兼容符号链接**（旧路径仍可用，不要在 Finder 里显示/删除）。
+    `/Applications/Investment OS.app` 是指向桌面应用的符号链接，供 Launchpad/Spotlight。
+    **不得**：复制第二份 `.app`；再建 `Investment OS — 启动` 快捷方式；
     把录入通道做成图标或 `.app`；新建根目录入口页。
-    历史上"两个同名入口"让负责人以为版本乱了（见 `CURRENT_TASK.md` L-13），
-    所以入口必须**名字可区分、目标唯一**。
-14. **不得删除 `frontend/`**：它不是"又一个网页版"，而是 `/Applications/Investment OS.app` 界面的源码
-    （`tauri.conf.json` 的 `frontendDist` 指向 `frontend/dist`）。删了就无法重建软件界面。
+14. **不得删除 `frontend/`**：它不是"又一个网页版"，而是 `~/Desktop/Investment OS.app`
+    界面的源码（`tauri.conf.json` 的 `frontendDist` 指向 `frontend/dist`）。删了就无法重建软件界面。
 15. **不得把免费源说成交易所实时行情**：腾讯 / 新浪 / 东财是公开网页接口，属**准实时**；
     必须显示行情时间、抓取时间与提供方，过期要标警告；不得宣称逐笔、交易所推送或无人值守监控。
     不得擅自开通或购买付费行情 API。

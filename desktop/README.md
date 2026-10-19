@@ -10,17 +10,19 @@
 > 它刻意不做成图标、不打包成 `.app`，以免再出现第二个叫 "Investment OS" 的东西；
 > 读写的是同一份账本。
 
-> **本机已安装**：`/Applications/Investment OS.app`（用 `ditto` 从构建产物复制，字节与签名已校验）。
-> 桌面另有一个指向它的快捷入口 `~/Desktop/Investment OS — 启动`（符号链接，不是第二份 `.app`）。
+> **本机已安装**：`~/Desktop/Investment OS.app`（真实 `.app`，用 `ditto` 从构建产物复制，
+> 字节与签名已校验）。`/Applications/Investment OS.app` 是指向它的符号链接，供
+> Launchpad/Spotlight 使用；桌面**没有**快捷方式/箭头。
+> 源码在 `~/Desktop/Investment OS 源码`；旧路径 `~/Desktop/Investment OS` 是隐藏兼容链接。
 >
 > 安装/更新统一走幂等脚本：
 >
 > ```bash
 > bash desktop/scripts/install-app.sh --replace        # 安装或替换（旧包先移到备份目录）
-> bash desktop/scripts/install-app.sh --shortcut-only  # 只补/校验桌面入口
+> bash desktop/scripts/install-app.sh --shortcut-only  # 只确保桌面应用与 /Applications 链接
 > ```
 >
-> 脚本不会覆盖已存在且指向别处的文件，也不会动 `~/Desktop/Investment OS` 项目文件夹。
+> 脚本不会覆盖已存在且指向别处的文件，也不会动源码文件夹或隐藏兼容链接。
 
 ---
 

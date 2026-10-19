@@ -1,10 +1,28 @@
-# DESKTOP_05 — 桌面入口命名冲突与安全迁移方案
+# DESKTOP_05 — 桌面入口命名冲突与安全迁移（已执行）
 
 - **日期**：2026-10-19
-- **状态**：**方案待负责人批准；本轮未移动 / 重命名任何源码目录**
+- **状态**：**已执行（2026-10-19 13:44–13:52）**
+- **触发**：负责人 13:41 明确要求「你直接把软件放桌面，不然不好看」
 - **关联**：GitHub Issue #4 §D
 
-## 1. 现状核对（本机实测）
+## 0. 执行后的实际布局
+
+```text
+~/Desktop/Investment OS.app          ← 真实 .app（可见，新图标，无快捷箭头）
+~/Desktop/Investment OS 源码         ← 源码仓库（Git 根）
+~/Desktop/Investment OS              ← 隐藏兼容符号链接 → Investment OS 源码
+/Applications/Investment OS.app      ← 符号链接 → ~/Desktop/Investment OS.app
+~/Desktop/Investment OS — 启动       ← 已删除
+```
+
+- 磁盘上只有一份真实 `.app`。
+- Dock 只保留一个固定项，指向桌面真实应用（已修正重复项）。
+- 旧绝对路径 `/Users/c0437/Desktop/Investment OS` 仍可用（隐藏链接），
+  避免启动器、脚本、venv shebang 立即失效。
+- 维护命令：`"~/Desktop/Investment OS.app/Contents/MacOS/investment-os" --quit`
+  保存窗口状态并退出。
+
+## 1. 执行前的现状（历史记录）
 
 ```text
 /Users/c0437/Desktop/Investment OS              ← 源码仓库（Git 根），目录名与目标入口名完全相同
@@ -47,7 +65,7 @@
 | 已安装 App | `/Applications/Investment OS.app` 不含源码路径 | 不需要重装；可重建验证 |
 | 桌面入口 | 删除 `Investment OS — 启动`，新建 `Investment OS` | 先建新入口并验证，再删旧入口 |
 
-## 5. 执行步骤（批准后）
+## 5. 实际执行步骤（已完成）
 
 1. **冻结**：退出 App；记录 `git status`、`git rev-parse HEAD`、当前桌面条目、账本快照。
 2. **备份**：`git bundle create ~/Desktop/InvestmentOS_backups/pre-rename-<timestamp>.bundle --all`；
@@ -73,10 +91,12 @@ mv "$HOME/Desktop/Investment OS 源码" "$HOME/Desktop/Investment OS"
 
 `mv` 是原地重命名，不复制、不删除文件；Git 历史与账本都不受影响。
 
-## 7. 需要负责人批准的点
+## 7. 执行结论
 
-1. 是否同意把源码文件夹改名为 **`Investment OS 源码`**（仍留在桌面）？
-2. 是否接受迁移期间**短暂退出 App / 重开 WorkBuddy 会话**？
-3. 入口优先用 Finder alias；若系统权限阻断，是否接受符号链接作为等效方案？
-
-在得到明确批准前，本轮继续使用 `Investment OS — 启动`，不会为了改名而移动仓库。
+1. 源码文件夹已改名为 **`Investment OS 源码`**（仍在桌面）。
+2. 旧路径用**隐藏符号链接**保留，当前 WorkBuddy 会话与旧脚本仍可工作；
+    Finder 不显示它。
+3. 桌面现在是**真实 `Investment OS.app`**，不是快捷方式；`/Applications` 只做链接。
+4. 旧 `Investment OS — 启动` 已删除；Dock 固定项已改为桌面真实路径，只保留一个图标。
+5. 回滚：删除 `/Applications/Investment OS.app` 链接与桌面 `.app`，把
+   `Investment OS 源码` 改回 `Investment OS`，从备份恢复旧 app；详见 §6。

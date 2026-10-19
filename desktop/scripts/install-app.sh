@@ -1,19 +1,26 @@
 #!/usr/bin/env bash
-# Install/update the built .app into /Applications and refresh the Desktop shortcut.
+# Install/update the real .app on the Desktop and point /Applications at it.
+#
+# The owner explicitly wants the actual application on the Desktop, not a shortcut
+# with an alias arrow. There is exactly one real bundle:
+#
+#   ~/Desktop/Investment OS.app          ← real app (visible, new icon)
+#   /Applications/Investment OS.app      → symlink to the Desktop bundle
 #
 # Idempotent. An existing install is never deleted silently: when the build differs
 # and --replace is passed, the old bundle is moved into
 # ~/Desktop/InvestmentOS_backups/app-before-install-<timestamp>/ first.
 #
 # Usage:
-#   bash desktop/scripts/install-app.sh --shortcut-only   # only refresh the shortcut
+#   bash desktop/scripts/install-app.sh --shortcut-only   # only ensure the /Applications link
 #   bash desktop/scripts/install-app.sh                   # install if absent / identical
 #   bash desktop/scripts/install-app.sh --replace         # replace a different version
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUILT="$ROOT/desktop/src-tauri/target/release/bundle/macos/Investment OS.app"
-TARGET="/Applications/Investment OS.app"
+TARGET="$HOME/Desktop/Investment OS.app"
+APPS_LINK="/Applications/Investment OS.app"
 BACKUPS="$HOME/Desktop/InvestmentOS_backups"
 
 replace=0
@@ -47,7 +54,7 @@ fi
 copied=0
 if [ -d "$TARGET" ]; then
   if diff -qr "$BUILT/Contents/MacOS" "$TARGET/Contents/MacOS" >/dev/null 2>&1; then
-    echo "已安装版本与构建产物一致，跳过复制。"
+    echo "桌面应用与构建产物一致，跳过复制。"
   else
     if [ "$replace" != "1" ]; then
       echo "已存在不同版本的 $TARGET" >&2
@@ -58,19 +65,29 @@ if [ -d "$TARGET" ]; then
     dest="$BACKUPS/app-before-install-$stamp"
     mkdir -p "$dest"
     mv "$TARGET" "$dest/Investment OS.app"
-    echo "旧版本已移到：$dest/Investment OS.app"
+    echo "旧桌面版本已移到：$dest/Investment OS.app"
   fi
 fi
 
 if [ ! -d "$TARGET" ]; then
   ditto "$BUILT" "$TARGET"
   copied=1
-  echo "已安装：$TARGET"
+  echo "已安装到桌面：$TARGET"
 fi
 
 if [ "$copied" = "1" ]; then
   # Ad-hoc signature: the bundle was modified by ditto, so any previous signature is stale.
   codesign --force --deep --sign - "$TARGET" >/dev/null 2>&1 || true
+fi
+
+# /Applications may still hold a real copy from an older layout. Move it to backups
+# once, then replace it with the symlink to the single Desktop bundle.
+if [ -e "$APPS_LINK" ] && [ ! -L "$APPS_LINK" ]; then
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  dest="$BACKUPS/app-before-desktop-layout-$stamp"
+  mkdir -p "$dest"
+  mv "$APPS_LINK" "$dest/Investment OS.app"
+  echo "/Applications 旧副本已移到：$dest/Investment OS.app"
 fi
 
 bash "$ROOT/desktop/scripts/install-desktop-shortcut.sh"

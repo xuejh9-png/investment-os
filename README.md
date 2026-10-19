@@ -97,18 +97,19 @@
 
 ## 4. 只有一个软件，加一条隐藏的录入通道
 
-**用户可见的入口只有一个**：`/Applications/Investment OS.app`（Tauri 2 原生外壳 +
+**用户可见的软件本体就一个**：`~/Desktop/Investment OS.app`（Tauri 2 原生外壳 +
 冻结的 Python 只读服务：`investment-os` 8.8 MB + `investment-os-bridge` 16 MB）。
 双击即开，只读——它不会改账本。
 
-磁盘上只有这一份应用；桌面上另有一个**指向它的快捷入口** `Investment OS — 启动`
-（符号链接，不是第二份 `.app`），由 `desktop/scripts/install-app.sh` 幂等创建。
+`/Applications/Investment OS.app` 是指向桌面这份应用的**符号链接**，供 Launchpad/Spotlight
+使用；磁盘上仍然只有一份真实 `.app`。源码文件夹是 `~/Desktop/Investment OS 源码`；
+旧路径 `~/Desktop/Investment OS` 是隐藏兼容链接，Finder 不显示。**不再有 `— 启动` 快捷方式。**
 
 但只读的软件没法记账，所以保留一条**不做成图标**的录入通道：
 
 | | 入口 | 能做什么 | 数据来源 |
 |---|---|---|---|
-| **软件（唯一安装）** | `/Applications/Investment OS.app`；桌面快捷入口 `Investment OS — 启动` 指向它 | 看：持仓 / 观察池 / 事件 / 复盘。**只读** | 正式账本（只读服务） |
+| **软件（唯一真实安装）** | `~/Desktop/Investment OS.app`；`/Applications/Investment OS.app` 指向它 | 看：持仓 / 观察池 / 事件 / 复盘。**只读** | 正式账本（只读服务） |
 | 录入通道（隐藏） | 双击项目内 `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`） | 录：手工流水、CSV 导入、净值导入、行情刷新、备份/恢复、设置 | 正式账本（可写） |
 
 两者读写**同一份**正式账本（见 §5.5），所以数字永远对得上。
@@ -123,8 +124,8 @@
 
 ### 5.0 日常怎么用（非技术路径）
 
-- **看数字** → 双击桌面的 **Investment OS — 启动**，或「应用程序」里的 **Investment OS**。
-  两者打开的是同一份 `/Applications/Investment OS.app`，不是两个版本。
+- **看数字** → 双击桌面的 **Investment OS**（就是真实的 `.app`，不带快捷箭头）。
+  「应用程序」里的同名条目指向同一份桌面应用，不是两个版本。
   首次打开如果 macOS 问权限，点允许。
 - **录流水 / 导入 CSV / 刷新行情 / 做备份** → 双击项目里的
   `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
@@ -135,7 +136,7 @@
 ### 5.1 录入通道（内部叫 Streamlit 版；开发时手动跑）
 
 ```bash
-cd "/Users/c0437/Desktop/Investment OS"
+cd "/Users/c0437/Desktop/Investment OS 源码"
 ./.venv/bin/python -m streamlit run app.py
 ```
 
@@ -183,14 +184,15 @@ bash desktop/scripts/build-app.sh
 ```
 
 构建产物在 `desktop/src-tauri/target/release/bundle/{macos,dmg}/`；
-**已安装的那一份在 `/Applications/Investment OS.app`**（用 `ditto` 复制，签名与字节均已校验一致）。
+**真实安装的那一份在 `~/Desktop/Investment OS.app`**（用 `ditto` 复制，签名与字节均已校验一致）。
+`/Applications/Investment OS.app` 只是指向它的符号链接。
 
-安装/更新（幂等，含桌面快捷入口）：
+安装/更新（幂等）：
 
 ```bash
 bash desktop/scripts/install-app.sh                  # 未安装，或已装版本与构建一致
 bash desktop/scripts/install-app.sh --replace        # 已装不同版本：旧包先移到备份目录
-bash desktop/scripts/install-app.sh --shortcut-only  # 只补/校验桌面入口
+bash desktop/scripts/install-app.sh --shortcut-only  # 只确保桌面应用与 /Applications 链接
 ```
 
 重装覆盖 / 卸载方式见 [`desktop/README.md`](desktop/README.md)。
@@ -284,7 +286,7 @@ cd frontend && npm run test                                 # 14 passed（无需
 - 桌面：`desktop/scripts/verify-app.sh` 与 `frontend/scripts/verify-desktop-live.mjs` 端到端断言
   （真实账本已连接、演示价未使用、失败时显示重连而非回落演示）。
 - 冻结服务自检（等价于"发布版能不能读正式账本"）：
-  `"/Applications/Investment OS.app/Contents/MacOS/investment-os-bridge" --health --db "$HOME/Library/Application Support/com.investmentos.desktop/data/investment_os.db"`
+  `"~/Desktop/Investment OS.app/Contents/MacOS/investment-os-bridge" --health --db "$HOME/Library/Application Support/com.investmentos.desktop/data/investment_os.db"`
 - **当前基线（2026-10-13 实跑）：Python 32 passed / 1 skipped；前端 14 passed。** 质量门细节见 `AGENTS.md`。
 
 > ⚠️ 沙箱环境直接跑 `pytest -q` 会因拒绝在 `/private/var/folders/...` 建临时目录而报 12 个
@@ -297,11 +299,11 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 
 当前机器上的实际部署：
 
-- **已安装**：`/Applications/Investment OS.app`（`ditto` 复制，`investment-os` 与 `investment-os-bridge`
-  与构建产物逐一哈希比对一致）。
-- **桌面快捷入口**：`~/Desktop/Investment OS — 启动` → `/Applications/Investment OS.app`（符号链接，
-  不是第二份应用）。由 `desktop/scripts/install-app.sh` 幂等创建；项目文件夹 `~/Desktop/Investment OS`
-  保持原样，不会被覆盖或移动。
+- **已安装**：`~/Desktop/Investment OS.app`（真实 `.app`，`ditto` 复制，签名与字节已校验一致）。
+  `/Applications/Investment OS.app` 是指向它的符号链接，不再有 `Investment OS — 启动` 快捷方式。
+- **源码位置**：`~/Desktop/Investment OS 源码`（2026-10-19 从 `~/Desktop/Investment OS` 改名）。
+  旧路径 `~/Desktop/Investment OS` 是**隐藏兼容符号链接**，保证旧脚本/绝对路径仍可用；
+  Finder 不显示它，不要删除。安装/更新脚本只认真实 `.app`，不会重建快捷方式。
 - **录入通道启动器**：[`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本，唯一源）
   与同目录的 `打开录入台.command`（双击用）。
   它负责：定位项目、**功能性**自检 Python 能跑、检查正式账本存在、端口占用检查、日志轮转、

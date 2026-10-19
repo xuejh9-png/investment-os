@@ -274,6 +274,7 @@ fn main() {
                 .initialization_script(&init_script)
                 .build()?;
 
+            let _ = window.show();
             match saved_state {
                 Some(state) => {
                     let (width, height, x, y) = clamp_window_to_monitor(&window, state);
@@ -295,7 +296,6 @@ fn main() {
                     append_log(&log_path, "[shell] window default: 1120x720 centered");
                 }
             }
-            let _ = window.show();
             let _ = window.set_focus();
             Ok(())
         })

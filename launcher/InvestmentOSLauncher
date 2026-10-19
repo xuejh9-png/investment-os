@@ -15,9 +15,13 @@
 set -u
 
 # --- project location -------------------------------------------------------
-# `$INVESTMENT_OS_PROJECT_DIR` overrides; otherwise the standard Desktop location so the
-# entry point keeps working even if this .app is moved (e.g. copied into /Applications).
-PROJECT_DIR="${INVESTMENT_OS_PROJECT_DIR:-$HOME/Desktop/Investment OS}"
+# `$INVESTMENT_OS_PROJECT_DIR` overrides; otherwise the standard Desktop source location.
+# The 2026-10-19 layout renamed the folder to `Investment OS 源码`; fall back to the old
+# name for older machines / hidden compatibility links.
+PROJECT_DIR="${INVESTMENT_OS_PROJECT_DIR:-$HOME/Desktop/Investment OS 源码}"
+if [ ! -d "$PROJECT_DIR" ] && [ -d "$HOME/Desktop/Investment OS" ]; then
+  PROJECT_DIR="$HOME/Desktop/Investment OS"
+fi
 
 PYTHON="$PROJECT_DIR/.venv/bin/python"
 APP_FILE="$PROJECT_DIR/app.py"

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Create/refresh the single Desktop shortcut that launches the installed app.
+# Ensure the real app lives on the Desktop and /Applications points at it.
 #
-# Idempotent: safe to run on every install/update. It never overwrites an existing
-# file, folder, or symlink that points somewhere else.
-#
-# Why a symlink instead of a second .app: macOS treats it as a shortcut to the one
-# real bundle in /Applications, so there is exactly one application copy on disk.
+# There is deliberately NO shortcut on the Desktop: the visible item is the actual
+# `Investment OS.app` bundle (no alias arrow). /Applications gets a symlink so
+# Launchpad/Spotlight can still find the same single bundle. The old
+# `Investment OS — 启动` shortcut is removed if it still exists.
 set -euo pipefail
 
-APP="/Applications/Investment OS.app"
-LINK="$HOME/Desktop/Investment OS — 启动"
+APP="$HOME/Desktop/Investment OS.app"
+LINK="/Applications/Investment OS.app"
+LEGACY="$HOME/Desktop/Investment OS — 启动"
 EXPECTED_ID="com.investmentos.desktop"
 
 if [ ! -d "$APP" ]; then
-  echo "未找到 $APP，请先把构建产物安装到 /Applications" >&2
+  echo "未找到 $APP；请先把构建产物复制到桌面" >&2
   exit 1
 fi
 
@@ -27,16 +27,20 @@ if [ -L "$LINK" ]; then
   target="$(readlink "$LINK")"
   if [ "$target" = "$APP" ]; then
     echo "已存在且指向正确：$LINK"
-    exit 0
+  else
+    unlink "$LINK"
+    ln -s "$APP" "$LINK"
+    echo "已更新链接：$LINK -> $APP"
   fi
-  echo "拒绝覆盖已存在的链接：$LINK -> $target" >&2
+elif [ -e "$LINK" ]; then
+  echo "拒绝覆盖 /Applications 中已存在的真实应用：$LINK" >&2
   exit 2
+else
+  ln -s "$APP" "$LINK"
+  echo "已创建：$LINK -> $APP"
 fi
 
-if [ -e "$LINK" ]; then
-  echo "拒绝覆盖已存在的文件/文件夹：$LINK" >&2
-  exit 2
+if [ -e "$LEGACY" ] || [ -L "$LEGACY" ]; then
+  unlink "$LEGACY" 2>/dev/null || rm -f "$LEGACY"
+  echo "已移除旧快捷入口：$LEGACY"
 fi
-
-ln -s "$APP" "$LINK"
-echo "已创建桌面入口：$LINK -> $APP"

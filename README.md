@@ -347,6 +347,7 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 > [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
 > 两个外部课题的核查报告：[`docs/STOCKANA_V2_AUDIT.html`](docs/STOCKANA_V2_AUDIT.html)（旧量化模型能否复用）、
 > [`docs/WALLSTREETCN_SOURCE_REVIEW.html`](docs/WALLSTREETCN_SOURCE_REVIEW.html)（资讯源授权边界）。
+> 最近一次施工的完整记录（改了什么/怎么验证/怎么回滚）：[`docs/20261019_HANDOFF.md`](docs/20261019_HANDOFF.md)。
 > 活动问题清单维护在 [`CURRENT_TASK.md`](CURRENT_TASK.md) 的「遗留问题」一节。
 
 - **R-1 演示价污染（已缓解，根源未除）**：正式账本 `quotes_daily` 里此刻就有 **8 条

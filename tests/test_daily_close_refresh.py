@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime
 
 import pytest
@@ -18,6 +20,7 @@ from investment_os.data.daily_close import (
     JOB_NAME,
     refresh_daily_closes,
     refresh_ready,
+    start_daily_refresh,
 )
 from investment_os.data.intraday import CN_TZ
 
@@ -176,3 +179,50 @@ def test_provider_failure_is_reported_and_writes_nothing(watchlist):
     assert result["status"] == "failed"
     assert result["written"] == 0
     assert "网络连接失败" in result["message"]
+
+
+# ------------------------------------------------------------ 线程调度真的会触发
+
+def test_background_thread_fires_once_and_then_stops(watchlist):
+    """调度器不是摆设：时钟到 15:10 之后，它必须自己写一次，且当天不重复写。"""
+    service = _FakeService([_quote("600519", 1337.37, when="2026-10-19T15:00:00+08:00")])
+    stop = threading.Event()
+    thread = start_daily_refresh(
+        watchlist,
+        service=service,
+        clock=lambda: _at("2026-10-19", 15, 30),
+        interval_seconds=0.05,
+        initial_delay_seconds=0.01,
+        stop=stop,
+    )
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        if watchlist.query("SELECT * FROM job_runs"):
+            break
+        time.sleep(0.02)
+    stop.set()
+    thread.join(timeout=2)
+
+    jobs = watchlist.query("SELECT * FROM job_runs")
+    assert len(jobs) == 1
+    assert len(service.calls) == 1
+    assert watchlist.query("SELECT * FROM quotes_daily")[0]["close"] == pytest.approx(1337.37)
+
+
+def test_background_thread_does_nothing_before_close(watchlist):
+    service = _FakeService([_quote("600519", 1337.0, when="2026-10-19T14:00:00+08:00")])
+    stop = threading.Event()
+    thread = start_daily_refresh(
+        watchlist,
+        service=service,
+        clock=lambda: _at("2026-10-19", 14, 0),
+        interval_seconds=0.05,
+        initial_delay_seconds=0.01,
+        stop=stop,
+    )
+    time.sleep(0.3)
+    stop.set()
+    thread.join(timeout=2)
+
+    assert service.calls == []
+    assert watchlist.query("SELECT * FROM quotes_daily") == []

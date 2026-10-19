@@ -217,6 +217,7 @@ def start_daily_refresh(
     service: QuoteService | None = None,
     clock: Callable[[], datetime] | None = None,
     interval_seconds: int = 600,
+    initial_delay_seconds: float = 20.0,
     stop: threading.Event | None = None,
 ) -> threading.Thread:
     """Start a daemon thread that performs one guarded refresh per trading day.
@@ -231,7 +232,7 @@ def start_daily_refresh(
     def loop() -> None:
         # Small initial delay so window creation and the first /api/snapshot are not
         # competing with an outbound HTTP request.
-        if stop.wait(20):
+        if stop.wait(initial_delay_seconds):
             return
         while not stop.is_set():
             moment = now_fn().astimezone(CN_TZ)

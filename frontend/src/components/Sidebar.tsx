@@ -8,10 +8,12 @@
 
 import { useState } from "react";
 import {
+  Activity,
   BarChart3,
   Bell,
   BookOpen,
   ChevronsLeft,
+  FlaskConical,
   History,
   Home,
   LineChart,
@@ -30,6 +32,8 @@ const NAV_ICONS: Record<RouteName, typeof Home> = {
   today: Home,
   holdings: Wallet,
   quotes: LineChart,
+  market: Activity,
+  quant: FlaskConical,
   research: BookOpen,
   opportunities: Radar,
   review: History,

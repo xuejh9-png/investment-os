@@ -369,7 +369,28 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 - ~~日志无上限~~ **已处理**：录入台日志迁到 `$APP_DATA_DIR/logs/streamlit.log`，超过 5 MB 自动轮转一次
   （保留一份 `.1`）。项目内的 18 MB 旧日志已移出到迁移备份目录。
 
-## 12. 费用
+## 12. 研究实验室（2026-10-19 新增）
+
+桌面版左栏新增两个页面，并把「机会雷达」接上真实数据：
+
+| 页面 | 数据来源 | 关键点 |
+|---|---|---|
+| 市场状态 | `investment_os/research/regime.py` | 趋势/波动/量能/宽度的**确定性规则**，页面可见「规则 → 观测值 → 结论」 |
+| 量化研究 | `research/lab.py` + `backtest.py` | 7 个可复现实验，含净值、沪深300、**同池等权**、回撤、换手、分状态绩效 |
+| 机会雷达 | `research/scanner.py` | 真实因子打分；带理由、风险、失效条件；无数据时说明缺项 |
+
+- **数据隔离**：研究数据在 `$APP_DATA_DIR/research/`（独立 SQLite + JSON 快照），
+  与正式账本 `investment_os.db` 无连接、无 join；研究报价不进 `quotes_daily`、不进正式估值。
+- **偏差披露**：股票池按构建当日成交额选出，含幸存者/选择偏差。判断策略请看「相对同池等权」，
+  不要看相对沪深300。
+- **重建**：`./.venv/bin/python -m investment_os.cli research-build --top 400 --positions 15`；
+  桌面 bridge 启动时若快照缺失或超过 12 小时，会在后台线程重建。
+- **依赖**：sidecar 新增 `requests`（腾讯网关对 urllib 的 TLS 指纹返回 501）。
+- 施工说明与遗留问题：`docs/20261019_RESEARCH_LAB_HANDOFF.md`、`CURRENT_TASK.md` T-2026-10-19-06。
+
+---
+
+## 13. 费用
 
 本地 Streamlit + SQLite + 免费研究数据接口的现金运行费用为 0 元/月。AI 与未来商业数据费用取决于用户自行选择的供应商；
 系统默认不启用，月度预算上限默认 50 元。免费公开接口不提供稳定性或交易级 SLA。

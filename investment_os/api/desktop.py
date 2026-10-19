@@ -627,13 +627,64 @@ def create_app(db_path: str | Path, token: str, *, stale_after_days: int = 4) ->
     def api_events(_: None = Depends(require_token)) -> list[dict[str, Any]]:
         return _events(repo_or_503(), _now_iso())
 
+    @app.get("/api/opportunities")
+    def api_opportunities(_: None = Depends(require_token)) -> list[dict[str, Any]]:
+        # Kept for the legacy 机会 page contract. The real candidates live under
+        # /api/research/board; this thin projection lets older clients show the top names
+        # instead of a hard-coded empty list, while marking them as research candidates.
+        from investment_os.research import snapshot as research_snapshot
+
+        board = research_snapshot.load_snapshot() or {}
+        rows = (board.get("candidates") or {}).get("candidates") or []
+        return [
+            {
+                "symbol": row["symbol"],
+                "name": row["name"],
+                "score": row.get("score"),
+                "price": row.get("price"),
+                "data_as_of": row.get("data_as_of"),
+                "source": "research_snapshot",
+                "is_demo": False,
+            }
+            for row in rows
+        ]
+
+    # ------------------------------------------------------------ research lab
+    @app.get("/api/research/board")
+    def api_research_board(_: None = Depends(require_token)) -> dict[str, Any]:
+        """One aggregated payload for 市场状态 / 量化研究 / 机会雷达.
+
+        Reads a pre-computed snapshot; never runs a backtest inside the request. When the
+        snapshot is missing the response says so (``status: NOT_READY``) with the build
+        state — it does not return zeroes that look like real research.
+        """
+        from investment_os.research import snapshot as research_snapshot
+
+        data = research_snapshot.load_snapshot()
+        if data is None:
+            return {
+                "status": "NOT_READY",
+                "build": research_snapshot.build_state(),
+                "message": "研究数据尚未生成。可运行 `python -m investment_os.cli research-build`。",
+            }
+        data["build"] = research_snapshot.build_state()
+        return data
+
+    @app.get("/api/research/experiments/{exp_id}")
+    def api_research_experiment(exp_id: str, _: None = Depends(require_token)) -> dict[str, Any]:
+        from investment_os.research import lab
+        from investment_os.research.store import ResearchStore
+
+        report = lab.load_report(ResearchStore(), exp_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="实验不存在或已被清理")
+        return report
+
+    # Declared AFTER the literal /api/research/* routes on purpose: this catch-all would
+    # otherwise swallow /api/research/board and return null for a symbol named "board".
     @app.get("/api/research/{symbol}")
     def api_research(symbol: str, _: None = Depends(require_token)) -> dict[str, Any] | None:
         return _research(repo_or_503()).get(symbol)
-
-    @app.get("/api/opportunities")
-    def api_opportunities(_: None = Depends(require_token)) -> list[dict[str, Any]]:
-        return []
 
     @app.get("/api/decisions")
     def api_decisions(_: None = Depends(require_token)) -> list[dict[str, Any]]:

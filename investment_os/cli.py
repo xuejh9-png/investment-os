@@ -26,6 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     daily.add_argument("--force", action="store_true", help="跳过 15:10/交易日 门槛（仍拒绝非当日行情）")
     daily.add_argument("--symbol", action="append", dest="symbols", help="只刷新指定代码，可重复")
     sub.add_parser("scan-risks")
+    research = sub.add_parser("research-build", help="构建研究数据集、市场状态、策略实验与候选")
+    research.add_argument("--top", type=int, default=400, help="股票池大小（按当日成交额）")
+    research.add_argument("--positions", type=int, default=15, help="每个策略持仓数")
+    research.add_argument("--no-refresh", action="store_true", help="复用已下载日线，不重新抓取")
     backup = sub.add_parser("backup")
     backup.add_argument("--output", type=Path)
     export = sub.add_parser("export")
@@ -35,6 +39,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+    if args.command == "research-build":
+        from investment_os.research.snapshot import build_snapshot
+
+        snapshot = build_snapshot(
+            top_n=args.top,
+            top_k=args.positions,
+            refresh_prices=not args.no_refresh,
+            refresh_universe=not args.no_refresh,
+        )
+        summary = {
+            "status": snapshot["status"],
+            "built_at": snapshot["built_at"],
+            "dataset": snapshot["dataset"],
+            "market": {
+                "as_of": (snapshot.get("market") or {}).get("as_of"),
+                "label": (snapshot.get("market") or {}).get("label"),
+                "label_text": (snapshot.get("market") or {}).get("label_text"),
+            },
+            "experiments": len(snapshot["experiments"]),
+            "candidates": len((snapshot.get("candidates") or {}).get("candidates") or []),
+        }
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return
     repo = Repository(args.db)
     if args.command == "init":
         print(json.dumps(seed_database(repo), ensure_ascii=False))

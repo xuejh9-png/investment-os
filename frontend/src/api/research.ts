@@ -1,0 +1,208 @@
+/**
+ * Research-lab data access.
+ *
+ * The research snapshot is a separate read-only endpoint from the ledger snapshot: it
+ * comes from `$APP_DATA_DIR/research/` and never mixes with holdings, cash or the
+ * official daily close. Under `file://` (design prototype) there is no bridge, and this
+ * module says so instead of serving demo research results.
+ */
+
+import { BridgeError, resolveBridge } from "./httpClient";
+
+export interface MarketMetrics {
+  close: number | null;
+  ma20: number | null;
+  ma60: number | null;
+  ma20_slope_5d: number | null;
+  ret20: number | null;
+  ret60: number | null;
+  vol20_annual: number | null;
+  vol_percentile_1y: number | null;
+  vol_level: string;
+  amount_ratio_5_20: number | null;
+  volume_level: string;
+  breadth_ma20: number | null;
+  breadth_ma60: number | null;
+  breadth_sample: number;
+  indices: Record<string, { name: string; ret20: number | null; last: number }>;
+  sectors: {
+    symbol: string;
+    name: string;
+    ret5: number | null;
+    ret20: number;
+    rank: number;
+    relative: string;
+    above_ma20: boolean;
+  }[];
+  sectors_weak: MarketMetrics["sectors"];
+}
+
+export interface MarketState {
+  available: boolean;
+  reason?: string;
+  as_of?: string;
+  label?: string;
+  label_text?: string;
+  trend_score?: number;
+  data_dates?: { start: string; end: string; bars: number };
+  metrics?: MarketMetrics;
+  evidence?: { rule: string; observed: string; verdict: string }[];
+  history?: { date: string; label: string; label_text: string; close: number; trend_score: number; vol_annual: number | null }[];
+  history_note?: string;
+  rules?: string[];
+  universe?: { as_of: string | null; size: number; coverage_note: string | null };
+  source?: string;
+  computed_at?: string;
+}
+
+export interface CurvePoint {
+  date: string;
+  equity: number;
+  benchmark?: number;
+  equal_weight?: number;
+  cash?: number;
+}
+
+export interface ExperimentMetrics {
+  start?: string;
+  end?: string;
+  trading_days?: number;
+  final_equity?: number;
+  total_return?: number | null;
+  cagr?: number | null;
+  annual_vol?: number | null;
+  sharpe?: number | null;
+  max_drawdown?: number | null;
+  max_drawdown_peak?: string | null;
+  max_drawdown_trough?: string | null;
+  trade_count?: number;
+  turnover_annual?: number | null;
+  win_rate?: number | null;
+  total_fees?: number;
+  benchmark_total_return?: number | null;
+  excess_total_return?: number | null;
+  equal_weight_total_return?: number | null;
+  excess_vs_equal_weight?: number | null;
+  blocked_fills?: number;
+}
+
+export interface Experiment {
+  id: string;
+  strategy: string;
+  label: string;
+  description?: string;
+  params: { lookback: number; rebalance_days: number; top_k: number };
+  status: string;
+  metrics: ExperimentMetrics;
+  regime_performance?: Record<string, { label: string; days: number; avg_daily: number | null; cumulative: number }>;
+  equity_curve: CurvePoint[];
+  assumptions?: string[];
+  reason?: string | null;
+  dataset?: { id: string; start: string; end: string; symbols: number; source: string; note?: string };
+  reproduce?: string;
+  trade_count_total?: number;
+}
+
+export interface ComparisonRow {
+  id: string;
+  strategy: string;
+  label: string;
+  lookback: number;
+  rebalance: number;
+  status: string;
+  total_return: number | null;
+  benchmark_return: number | null;
+  excess_return: number | null;
+  max_drawdown: number | null;
+  sharpe: number | null;
+  turnover: number | null;
+  trade_count: number | null;
+}
+
+export interface Candidate {
+  symbol: string;
+  name: string;
+  rank: number;
+  score: number;
+  price: number;
+  date: string;
+  data_as_of: string;
+  mom20: number;
+  ret5: number | null;
+  vol20: number;
+  ma20_gap: number | null;
+  drawdown60: number | null;
+  amount_ratio: number | null;
+  amount_5d: number;
+  factors: { key: string; label: string; value: number | null; percentile?: number; direction?: string }[];
+  window: string;
+  tradable: { status: string; note: string };
+  thesis: string;
+  risk: string;
+  invalidation: string;
+  catalyst: string | null;
+  catalyst_note: string;
+  research_link: string;
+  suspended: boolean;
+}
+
+export interface CandidateBoard {
+  available: boolean;
+  reason?: string;
+  as_of?: string;
+  candidates: Candidate[];
+  coverage?: {
+    universe_size: number;
+    eligible: number;
+    excluded: number;
+    excluded_sample: { symbol: string; reason: string }[];
+    coverage_note: string;
+    method: string;
+  };
+  source?: string;
+  risk_note?: string;
+}
+
+export interface ResearchBoard {
+  status: "READY" | "NOT_READY" | "EMPTY";
+  built_at?: string;
+  stale?: boolean;
+  age_hours?: number;
+  dataset?: {
+    id: string;
+    start: string;
+    end: string;
+    symbols: number;
+    rows: number;
+    source: string;
+    note: string;
+    excluded: number;
+    universe?: { coverage_note?: string; rule?: string; selected?: number };
+  };
+  market?: MarketState;
+  experiments?: Experiment[];
+  comparison?: ComparisonRow[];
+  candidates?: CandidateBoard;
+  bias_note?: string;
+  source_note?: string;
+  build?: { running: boolean; step?: string; error?: string | null; started_at?: string };
+  message?: string;
+}
+
+export async function fetchResearchBoard(): Promise<ResearchBoard> {
+  const { mode, config } = resolveBridge();
+  if (mode !== "live_backend" || !config) {
+    throw new BridgeError("研究数据需要桌面版本地服务；当前是静态预览");
+  }
+  const response = await fetch(`${config.baseUrl}/api/research/board`, {
+    headers: { "x-investment-os-token": config.token },
+  });
+  if (!response.ok) {
+    throw new BridgeError(`研究数据读取失败（HTTP ${response.status}）`, response.status);
+  }
+  return (await response.json()) as ResearchBoard;
+}
+
+export function isResearchReady(board: ResearchBoard | null): boolean {
+  return !!board && board.status === "READY";
+}

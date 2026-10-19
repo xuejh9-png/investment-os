@@ -1,11 +1,13 @@
 # Desktop bridge sidecar dependencies (Gate 1).
 #
 # Deliberately separate from requirements.txt: the Streamlit app keeps its own
-# environment untouched. The sidecar only needs the read-only HTTP surface, which
-# imports nothing beyond the standard library plus FastAPI/uvicorn — no pandas and
-# no akshare, so the frozen binary stays small.
+# environment untouched. The sidecar needs the read-only HTTP surface plus the research
+# feed — no pandas and no akshare, so the frozen binary stays small.
 fastapi>=0.115,<1
 uvicorn>=0.32,<1
+# Research feed only. Tencent's K-line gateway answers urllib/http.client with a 501
+# challenge page and accepts requests' TLS stack; the rest of the bridge stays stdlib.
+requests>=2.32,<3
 
 # Build-only (not a runtime dependency of the shipped app):
 pyinstaller>=6.11,<7

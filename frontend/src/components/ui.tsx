@@ -30,16 +30,22 @@ export function SectionHeader({
   hint,
   right,
   className,
+  icon,
 }: {
   title: ReactNode;
   hint?: ReactNode;
   right?: ReactNode;
   className?: string;
+  /** Optional leading glyph; purely decorative, keeps the heading row compact. */
+  icon?: ReactNode;
 }) {
   return (
     <div className={cn("mb-3 flex items-end justify-between gap-4", className)}>
       <div className="min-w-0">
-        <h2 className="text-md font-semibold tracking-[-0.01em] text-text">{title}</h2>
+        <h2 className="flex items-center gap-1.5 text-md font-semibold tracking-[-0.01em] text-text">
+          {icon ? <span className="text-text-muted">{icon}</span> : null}
+          {title}
+        </h2>
         {hint ? <p className="mt-0.5 text-sm text-text-muted">{hint}</p> : null}
       </div>
       {right ? <div className="shrink-0 text-sm text-text-muted">{right}</div> : null}

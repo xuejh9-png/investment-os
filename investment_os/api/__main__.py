@@ -174,6 +174,20 @@ def main(argv: list[str] | None = None) -> int:
 
         start_daily_refresh(Repository(db_path))
 
+    # Research snapshot: computed out-of-band, never inside a request. If today's snapshot
+    # is missing or stale, rebuild it in a worker thread so the first paint is immediate
+    # and /api/research/board can report "NOT_READY" honestly while it runs.
+    # `INVESTMENT_OS_RESEARCH_AUTO=0` disables the background download entirely.
+    if os.environ.get("INVESTMENT_OS_RESEARCH_AUTO", "1") != "0":
+        try:
+            from investment_os.research import snapshot as research_snapshot
+
+            existing = research_snapshot.load_snapshot()
+            if existing is None or existing.get("stale"):
+                research_snapshot.build_in_background()
+        except Exception as exc:  # research must never block the ledger bridge
+            print(f"research snapshot skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+
     uvicorn.run(app, host=args.host, port=port, log_level="warning", access_log=False)
     return 0
 

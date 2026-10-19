@@ -43,11 +43,12 @@
    159567 = 0.659，与腾讯公开行情一致。腾讯 / 新浪 / 东财三个免费源当前都可用。
 2. **是“没人去抓”**：账本里 `job_runs` 只有 3 次刷新，全部发生在 2026-10-09；`quotes_daily`
    最新日期停在 2026-10-09，此后 10 天没有任何刷新任务。系统里没有定时刷新（Gate 3 未做）。
-3. **桌面端根本没有盘中能力**：`investment_os/data/providers/` 只有“日线历史”适配器；
+3. **桌面端当时根本没有盘中能力**：`investment_os/data/providers/` 只有“日线历史”适配器；
    桌面桥只有 `/api/snapshot` 等账本只读接口；前端只在启动时取一次快照，没有轮询。
    冻结 Sidecar 按设计不打包 akshare/pandas，所以它连现有 Provider 都调不到。
-4. **安装的还是 10-10 的旧包**：`/Applications/Investment OS.app` 构建于 2026-10-10 11:46，
-   早于 10-13 的账本迁移与界面修复。当前源码比它新，本轮不重建（C 阶段一起做）。
+   **C 阶段已补上**：`intraday.py` + `/api/quotes` + 「行情」页 + 今日页盘中条。
+4. **安装包当时是 10-10 的旧包**：`/Applications/Investment OS.app` 构建于 2026-10-10 11:46，
+   早于 10-13 的账本迁移与界面修复。**C 阶段已重建并安装（2026-10-19 12:08）**。
 5. **桌面入口已恢复**：`~/Desktop/Investment OS — 启动` → `/Applications/Investment OS.app`。
    实测双击后进程路径确为 `/Applications/...`；二次打开仍 1 个外壳、1 个监听端口。
 

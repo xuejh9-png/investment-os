@@ -81,14 +81,14 @@
     </g>
 
     <g fill="none" stroke-linecap="round">
-      <path d="M196 728C292 706 362 662 440 624C520 584 568 522 624 464C686 400 748 330 822 248"
+      <path d="M196 724C276 714 604 466 826 252"
             stroke="url(#curve)" stroke-width="32" opacity="0.26" filter="url(#glow)"/>
-      <path d="M196 728C292 706 362 662 440 624C520 584 568 522 624 464C686 400 748 330 822 248"
+      <path d="M196 724C276 714 604 466 826 252"
             stroke="url(#curve)" stroke-width="15"/>
     </g>
 
-    <circle cx="822" cy="248" r="11" fill="none" stroke="#9BF7FF" stroke-opacity="0.30" stroke-width="2"/>
-    <circle cx="822" cy="248" r="6" fill="#E8FFFF"/>
+    <circle cx="826" cy="252" r="11" fill="none" stroke="#9BF7FF" stroke-opacity="0.30" stroke-width="2"/>
+    <circle cx="826" cy="252" r="6" fill="#E8FFFF"/>
   </g>
 
   <rect x="72" y="72" width="880" height="880" rx="196" fill="none" stroke="url(#rim)" stroke-width="6" opacity="0.88"/>

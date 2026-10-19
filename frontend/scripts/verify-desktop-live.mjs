@@ -106,6 +106,20 @@ async function main() {
   await live.page.waitForSelector("text=本地账本已连接", { timeout: 30000 });
   await live.page.waitForSelector('nav[aria-label="工作空间页面"]', { timeout: 15000 });
   await live.page.waitForTimeout(400);
+  await live.page.waitForSelector("text=盘中参考", { timeout: 30000 });
+  await live.page.waitForTimeout(2500);
+
+  const todayText = (await live.page.textContent("body")) ?? "";
+  report.today = {
+    hasIntradayStrip: /盘中参考/.test(todayText),
+    hasFormalHint: /正式估值用日线/.test(todayText),
+    hasDailyCoverageLabel: /日线报价覆盖/.test(todayText),
+    hasIndexQuote: /上证指数/.test(todayText),
+  };
+  if (!report.today.hasIntradayStrip) problems.push("今日页没有盘中参考条");
+  if (!report.today.hasFormalHint) problems.push("今日页没有说明正式估值用日线");
+  if (!report.today.hasDailyCoverageLabel) problems.push("今日页仍把日线覆盖写成实时行情");
+  if (!report.today.hasIndexQuote) problems.push("今日页盘中参考条没有渲染指数报价");
 
   const liveBadge = await live.page.locator("text=设计演示 · 非真实数据").count();
 
@@ -125,6 +139,58 @@ async function main() {
   await liveHoldings.page.screenshot({ path: holdingsScreenshot });
   if (liveHoldings.consoleErrors.length) problems.push(...liveHoldings.consoleErrors.map((e) => `holdings: ${e}`));
   await liveHoldings.context.close();
+
+  // ------------------------------------------------------------- quotes page
+  // Display-only intraday board: must render at least A-share + ETF + index, must say
+  // out loud that these prices never enter the formal valuation, and must not overflow.
+  const liveQuotes = await open("theme=light", "#/quotes", { port, token: TOKEN, db: DB });
+  await liveQuotes.page.waitForSelector("text=最新可用报价", { timeout: 40000 });
+  await liveQuotes.page.waitForTimeout(3000);
+  const quoteRows = await liveQuotes.page.locator("tbody tr").count();
+  const quoteText = (await liveQuotes.page.textContent("body")) ?? "";
+  const quoteOverflow = await liveQuotes.page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  );
+  await liveQuotes.page.screenshot({ path: join(outDir, "07_quotes_light_live.png") });
+  report.quotes = {
+    rows: quoteRows,
+    hasNotice: /不进入正式估值/.test(quoteText),
+    hasProvider: /腾讯财经|新浪财经|东方财富/.test(quoteText),
+    hasMarketState: /交易中|午间休市|已收盘|未开盘|集合竞价|休市/.test(quoteText),
+    overflow: quoteOverflow,
+  };
+  if (quoteRows < 3) problems.push(`行情页只渲染了 ${quoteRows} 行（至少应有 3 个标的）`);
+  if (!report.quotes.hasNotice) problems.push("行情页缺少「不进入正式估值」声明");
+  if (!report.quotes.hasProvider) problems.push("行情页没有显示数据提供方");
+  if (!report.quotes.hasMarketState) problems.push("行情页没有显示市场状态");
+  if (quoteOverflow) problems.push("行情页出现横向溢出");
+  if (liveQuotes.consoleErrors.length) problems.push(...liveQuotes.consoleErrors.map((e) => `quotes: ${e}`));
+  await liveQuotes.context.close();
+
+  // --------------------------------------------- quotes: provider failure keeps last board
+  // Simulate "all three free sources failed" at the HTTP seam: the page must keep the last
+  // good rows, show a plain-Chinese error, and never paint 0 or a demo price.
+  const offlineQuotes = await open("theme=light", "#/quotes", { port, token: TOKEN, db: DB });
+  await offlineQuotes.page.waitForSelector("text=最新可用报价", { timeout: 40000 });
+  await offlineQuotes.page.waitForTimeout(2500);
+  const rowsBeforeFailure = await offlineQuotes.page.locator("tbody tr").count();
+  await offlineQuotes.page.route("**/api/quotes**", (route) => route.abort());
+  await offlineQuotes.page.click('button[aria-label="立即刷新行情"]');
+  await offlineQuotes.page.waitForTimeout(800);
+  const offlineText = (await offlineQuotes.page.textContent("body")) ?? "";
+  const rowsAfterFailure = await offlineQuotes.page.locator("tbody tr").count();
+  report.quotes.offline = {
+    rowsBeforeFailure,
+    rowsAfterFailure,
+    showsError: /行情接口不可用|无法连接本地数据服务/.test(offlineText),
+    showsStaleLabel: /未更新/.test(offlineText),
+  };
+  if (rowsBeforeFailure < 3) problems.push("断网前行情页没有至少 3 行");
+  if (rowsAfterFailure < rowsBeforeFailure) problems.push("行情请求失败后没有保留上一笔数据");
+  if (!report.quotes.offline.showsError) problems.push("行情请求失败后没有显示明确错误");
+  if (!report.quotes.offline.showsStaleLabel) problems.push("行情请求失败后行状态没有标成「未更新」");
+  await offlineQuotes.page.screenshot({ path: join(outDir, "08_quotes_provider_failure.png") });
+  await offlineQuotes.context.close();
 
   // dark theme
   const liveDark = await open("theme=dark", "#/today", { port, token: TOKEN, db: DB });
@@ -171,15 +237,33 @@ async function main() {
     jobs: apiCheck.health.jobs.map((j) => ({ label: j.label, state: j.state, detail: j.detail })),
   };
 
+  const quoteApi = await fetch(`http://127.0.0.1:${port}/api/quotes?symbols=600519,159567,sh000001`, {
+    headers: { "x-investment-os-token": TOKEN },
+  }).then((r) => r.json());
+  report.api.quotes = {
+    market_state: quoteApi.market_state,
+    providers: quoteApi.providers,
+    symbols: quoteApi.quotes.map((q) => q.symbol),
+    stale_count: quoteApi.stale_count,
+    errors: quoteApi.errors,
+  };
+  if (quoteApi.quotes.length < 3) problems.push("桥接 /api/quotes 返回少于 3 个标的");
+  if (!quoteApi.notice) problems.push("桥接 /api/quotes 缺少「不进入正式估值」声明");
+
   // -------------------------------------------- no raw technical text on user pages
   // Three distinct failures are guarded here:
   //   1. provider errors (hostnames, URLs) must never reach an investment page;
   //   2. a live build must never label real ledger data as a "design demo";
   //   3. the UI must not contradict the API (e.g. claim account coverage that isn't there).
   const leaked = [];
-  for (const [hash, label] of [["#/today", "today"], ["#/review", "review"], ["#/holdings", "holdings"]]) {
+  for (const [hash, label, readyText] of [
+    ["#/today", "today", "本地账本已连接"],
+    ["#/review", "review", "本地账本已连接"],
+    ["#/holdings", "holdings", "本地账本已连接"],
+    ["#/quotes", "quotes", "最新可用报价"],
+  ]) {
     const pageCtx = await open("theme=light", hash, { port, token: TOKEN, db: DB });
-    await pageCtx.page.waitForSelector("text=本地账本已连接", { timeout: 30000 });
+    await pageCtx.page.waitForSelector(`text=${readyText}`, { timeout: 30000 });
     await pageCtx.page.waitForTimeout(300);
     const body = (await pageCtx.page.textContent("body")) ?? "";
     for (const token of ["HTTPSConnectionPool", "push2his", "fields1=", "ProxyError", "设计演示", "设计说明"]) {

@@ -286,3 +286,57 @@ export type ScenarioKey =
   | "duplicate_event"
   | "source_outage"
   | "screenshot_only";
+
+/* ------------------------------------------------------------------ 盘中行情
+ * Display-only reference prices. They never enter `AppData.holdings.mark_price`,
+ * `market_value` or any formal valuation; the UI labels them as such.
+ */
+
+export type QuoteMarketState = "pre_open" | "auction" | "trading" | "lunch" | "closed" | "weekend";
+
+export interface IntradayQuote {
+  symbol: string;
+  code: string;
+  name: string;
+  asset_type: "stock" | "etf" | "index";
+  price: number | null;
+  previous_close: number | null;
+  change: number | null;
+  /** Fraction, e.g. 0.0063 = +0.63%. */
+  change_pct: number | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  volume: number | null;
+  /** Turnover in CNY when the provider supplies it. */
+  amount: number | null;
+  quote_time: string | null;
+  fetched_at: string;
+  source: string;
+  source_url: string | null;
+  is_stale: boolean;
+  stale_reason: string | null;
+}
+
+export interface QuoteBoardError {
+  symbol?: string;
+  provider?: string;
+  reason: string;
+}
+
+export interface QuoteBoard {
+  fetched_at: string;
+  market_state: QuoteMarketState;
+  market_state_label: string;
+  is_trading_day: boolean;
+  poll_after_seconds: number;
+  quotes: IntradayQuote[];
+  errors: QuoteBoardError[];
+  providers: string[];
+  stale_count: number;
+  served_from_cache: boolean;
+  cache_age_seconds: number;
+  is_demo: boolean;
+  notice: string;
+  warning?: string;
+}

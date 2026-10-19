@@ -18,14 +18,28 @@ import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from investment_os.data.intraday import QuoteService
 from investment_os.portfolio.calculator import calculate_portfolio
 from investment_os.storage.quote_quality import is_demo_source, newest_verified_quotes
 from investment_os.storage.repository import Repository
+
+# Process-wide quote cache: one instance so 60-second polling shares the 55-second TTL.
+# It never touches SQLite; intraday prices are display-only.
+_QUOTE_SERVICE = QuoteService()
+
+# A-share dates are Shanghai dates. The bridge may run on a Mac set to another timezone;
+# "today" for quote freshness must not follow the laptop's locale.
+_CN_TZ = ZoneInfo("Asia/Shanghai")
+
+
+def _cn_today() -> date:
+    return datetime.now(_CN_TZ).date()
 
 # ----------------------------------------------------------------- conventions
 
@@ -355,7 +369,19 @@ def _jobs(repo: Repository) -> list[dict[str, Any]]:
         fell_back = _fallback_symbol_count(raw)
 
         if status == "success":
-            detail = "全部标的已取到最新行情。"
+            # A historical success must not read as "prices are current today".
+            data_date = str(row.get("data_date") or "")[:10]
+            if not data_date:
+                detail = "本轮已完成，但账本没有记录报价日期。"
+            elif data_date < _cn_today().isoformat():
+                try:
+                    age_days = (_cn_today() - date.fromisoformat(data_date)).days
+                    age_text = f"{age_days} 天前" if age_days > 0 else "此前"
+                except ValueError:
+                    age_text = "此前"
+                detail = f"最近一次成功在 {data_date}（{age_text}），当前报价已过期；请重新刷新行情。"
+            else:
+                detail = "全部标的已取到最新行情。"
         elif status == "failed":
             detail = f"本轮没有取到任何行情（{_plain_failure_reason(raw)}）。仍保留上一次的可靠报价。"
         elif failed:
@@ -415,7 +441,7 @@ def build_app_data(repo: Repository, *, scenario: str, stale_after_days: int = 4
         (h["market_value"] for h in holdings if h["market_value"] is not None and not h["stale"]),
         default=None,
     )
-    trading_day = max((str(q.get("data_date")) for q in quotes.values()), default=date.today().isoformat())
+    trading_day = max((str(q.get("data_date")) for q in quotes.values()), default=_cn_today().isoformat())
 
     # "connected" means a live data channel. A screenshot baseline is NOT a connection,
     # so it must not inflate coverage — the UI would otherwise imply a live broker link.
@@ -532,6 +558,24 @@ def create_app(db_path: str | Path, token: str, *, stale_after_days: int = 4) ->
     @app.get("/api/health")
     def api_health(_: None = Depends(require_token)) -> dict[str, Any]:
         return build_app_data(repo_or_503(), scenario="healthy", stale_after_days=stale_after_days)["health"]
+
+    @app.get("/api/quotes")
+    def api_quotes(
+        symbols: str = Query(default=""),
+        force: bool = Query(default=False),
+        _: None = Depends(require_token),
+    ) -> dict[str, Any]:
+        """Intraday reference prices for A-shares, on-exchange ETFs and indexes.
+
+        Deliberately separate from ``quotes_daily``: this endpoint never writes the
+        ledger and its numbers are labelled display-only by the UI.  Failures come back
+        as plain-Chinese ``errors`` rather than a fabricated zero.
+        """
+
+        wanted = [part.strip() for part in symbols.split(",") if part.strip()]
+        if not wanted:
+            raise HTTPException(status_code=400, detail="缺少 symbols 参数")
+        return _QUOTE_SERVICE.snapshot(wanted, force=force)
 
     @app.get("/api/accounts")
     def api_accounts(_: None = Depends(require_token)) -> list[dict[str, Any]]:

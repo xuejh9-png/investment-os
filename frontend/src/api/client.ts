@@ -10,6 +10,7 @@
  */
 
 import { buildScenario } from "../fixtures/demo";
+import type { QuoteBoard } from "../types";
 import type { ApiClient } from "./contract";
 import { createHttpClient, createUnavailableClient, resolveBridge } from "./httpClient";
 
@@ -35,6 +36,22 @@ export const fixtureClient: ApiClient = {
   getOpportunities: (s) => withLatency(buildScenario(s).opportunities),
   getDecisions: (s) => withLatency(buildScenario(s).decisions),
   getNotifications: (s) => withLatency(buildScenario(s).notifications),
+  getQuotes: () =>
+    withLatency<QuoteBoard>({
+      fetched_at: new Date().toISOString(),
+      market_state: "closed",
+      market_state_label: "未连接",
+      is_trading_day: false,
+      poll_after_seconds: 300,
+      quotes: [],
+      errors: [{ reason: "设计演示模式不提供实时行情" }],
+      providers: [],
+      stale_count: 0,
+      served_from_cache: false,
+      cache_age_seconds: 0,
+      is_demo: true,
+      notice: "设计演示数据；接上本地数据服务后显示盘中参考价。",
+    }),
   getSnapshot: (s) => withLatency(buildScenario(s)),
 };
 

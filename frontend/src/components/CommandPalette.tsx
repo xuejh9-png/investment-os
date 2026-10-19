@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, BookOpen, CornerDownLeft, Home, Radar, Search, Settings2, Wallet } from "lucide-react";
+import { ArrowRight, BookOpen, CornerDownLeft, Home, LineChart, Radar, Search, Settings2, Wallet } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
 import { NAV_ROUTES, type Route } from "../router";
@@ -25,6 +25,7 @@ interface Command {
 const PAGE_ICONS: Record<string, typeof Home> = {
   today: Home,
   holdings: Wallet,
+  quotes: LineChart,
   research: BookOpen,
   opportunities: Radar,
   review: Search,

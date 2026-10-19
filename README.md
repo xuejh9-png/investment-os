@@ -81,13 +81,14 @@
 | 报价质量护栏 | `investment_os/storage/quote_quality.py` | **演示/离线价不得进估值**的唯一定义处；纯 stdlib，便于单测 | 无 |
 | 组合计算 | `investment_os/portfolio/calculator.py` | 平均成本法、现金、未实现/已实现盈亏、过期识别 | `repository` |
 | 绩效 | `investment_os/portfolio/performance.py` | TWR、最大回撤 | 纯函数 |
-| 行情 | `investment_os/data/service.py` + `data/providers/` | 刷新编排、AKShare / 离线 Provider、回退 | `akshare`、`requests` |
+| 行情（日线刷新） | `investment_os/data/service.py` + `data/providers/` | 刷新编排、AKShare / 离线 Provider、回退 | `akshare`、`requests` |
+| 盘中行情（展示层） | `investment_os/data/intraday.py` | 腾讯 / 新浪 / 东财免费源、55 秒缓存、故障切换；**不写账本、不进估值** | stdlib `urllib` |
 | 监控 | `investment_os/monitoring/rules.py` | 集中度、单日波动、过期、回撤复核规则与指纹去重 | `calculator` |
 | AI | `investment_os/ai/service.py` | 事件判定、调用、独立复核、费用预算、模拟隔离 | `requests` |
 | 种子 | `investment_os/seed.py` | 三只持仓 + 359.70 元现金的真实截图基线 | `repository` |
 | CLI | `investment_os/cli.py` | `init` / `refresh` / `scan-risks` / `backup` / `export` | 上述全部 |
 | 录入台界面（隐藏通道） | `investment_os/ui/app.py`（入口 `app.py`） | 中文看板五页；**唯一可写入口** | `streamlit`、`pandas`、`plotly` |
-| 桌面只读接口 | `investment_os/api/desktop.py` | 真实账本 → 前端契约；演示报价过滤 | `fastapi` |
+| 桌面只读接口 | `investment_os/api/desktop.py` | 真实账本 → 前端契约；演示报价过滤；`/api/quotes` 盘中行情 | `fastapi` |
 | 桌面桥启动器 | `investment_os/api/__main__.py` | 回环绑定、随机口令、`--health` 冒烟、父进程看门狗 | `uvicorn` |
 | v3 前端（真软件的界面） | `frontend/src/` | React + TS + Tailwind 研究工作台；自研 hash 路由 | React 18、Vite、Tailwind |
 | 前端数据缝 | `frontend/src/api/` | `client.ts` 决定用 fixture 还是真实桥；页面只调 `api` | — |
@@ -306,6 +307,23 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
   它负责：定位项目、**功能性**自检 Python 能跑、检查正式账本存在、端口占用检查、日志轮转、
   显式 `export INVESTMENT_OS_DB`、以 `127.0.0.1` 绑定并打开浏览器。
   **录入通道不再打包成 `.app`**（原先那个“录入台”桌面图标已移除并备份）；软件本体的桌面入口见上一条。
+
+### 10.1 盘中行情（展示层，2026-10-19 新增）
+
+桌面软件左侧栏新增「行情」页（`#/quotes`），显示 A 股、场内 ETF 与三大指数的最新可用
+盘中参考价：最新价、涨跌幅、成交额、行情时间、抓取时间、提供方。
+
+- **数据源**：腾讯 `qt.gtimg.cn` 主源；失败自动切到新浪 `hq.sinajs.cn`，再切到东方财富
+  `push2.eastmoney.com`。全部免费、无密钥，实测延迟约 3 秒。**不是交易所推送或逐笔实时**，
+  页面必须保留行情时间与抓取时间，过期要标「过期」。
+- **接口**：`GET /api/quotes?symbols=600519,159567,sh000001`，沿用现有 token 鉴权与回环绑定；
+  进程内缓存 55 秒（休市 5 分钟），**不落盘、不写 SQLite**。
+- **不进入正式估值**：盘中价只用于观察；`quotes_daily`、持仓市值、TWR、回撤仍只认
+  通过质量筛选的日线报价。页面在状态栏与页脚两处明确写出这一点。
+- **故障行为**：三个源都失败时保留上一笔成功数据并标注「过期 + 数据源失败」，不显示 0、
+  不用演示价、不冒充最新价。
+- **轮询**：交易时段约 60 秒；午休 / 收盘 / 周末 5 分钟；窗口不可见时暂停，关闭应用即停止。
+- **依赖**：Sidecar 只用 stdlib `urllib`，不引入 akshare / pandas；前端不新增依赖。
 
 ## 11. 已知风险与未解决问题
 

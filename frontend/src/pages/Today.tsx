@@ -5,16 +5,18 @@
  */
 
 import { useMemo, useState } from "react";
-import { ListFilter, Radar } from "lucide-react";
+import { ListFilter, Radar, RefreshCw } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useApp } from "../state/app";
 import { api } from "../api/client";
-import { formatDateTime, formatMoney, EM_DASH, UNKNOWN } from "../lib/format";
+import { formatDateTime, formatMoney, formatSignedPercent, EM_DASH, UNKNOWN } from "../lib/format";
+import { changeToneClass, formatQuotePrice, quoteSymbolsFromData } from "../lib/quotes";
+import { useQuoteBoard } from "../lib/useQuoteBoard";
 import { Card, EmptyState, SectionHeader, StatusBar, Tag, LinkButton, ProvenanceChip } from "../components/ui";
 import { EventCard } from "../components/EventCard";
 import { PageFrame } from "../components/PageFrame";
 import type { Route } from "../router";
-import type { EventReviewState, JobState } from "../types";
+import type { EventReviewState, JobState, QuoteBoard } from "../types";
 
 type TimelineFilter = "all" | "unread" | "reviewed";
 
@@ -37,6 +39,8 @@ export function Today({ navigate }: { navigate: (route: Route) => void }) {
   const isOutage = data.health.disclosure_coverage.covered === 0;
   const isSnapshotOnly = data.health.account_coverage.connected === 0;
   const quote = data.health.quote_coverage;
+  const quoteSymbols = useMemo(() => quoteSymbolsFromData(data), [data]);
+  const quoteState = useQuoteBoard(quoteSymbols);
 
   const stateOf = (id: string, fallback: EventReviewState): EventReviewState => eventStates[id] ?? fallback;
 
@@ -61,8 +65,23 @@ export function Today({ navigate }: { navigate: (route: Route) => void }) {
   return (
     <PageFrame
       eyebrow="每日投资简报"
-      title={brief.headline}
-      description="优先呈现投资假设变化和待核实证据，而不是开盘涨跌。每条都给出对象、事实、来源、核心变量与需要验证的动作。"
+      title={
+        <>
+          {brief.headline}
+          <span className="ml-2 align-middle text-sm font-normal text-text-muted">（正式估值用日线）</span>
+        </>
+      }
+      description={
+        <>
+          正式估值使用日线报价（{data.health.trading_day}）；盘中参考
+          {quoteState.board
+            ? ` ${quoteState.board.market_state_label} · ${formatDateTime(quoteState.board.fetched_at)}`
+            : "读取中"}
+          ，不进入正式估值。
+          <br />
+          优先呈现投资假设变化和待核实证据，而不是开盘涨跌。每条都给出对象、事实、来源、核心变量与需要验证的动作。
+        </>
+      }
     >
       {/* 1. data completeness / failure state — always visible, never just "已完成" */}
       <div className="mb-4">
@@ -85,6 +104,13 @@ export function Today({ navigate }: { navigate: (route: Route) => void }) {
           </StatusBar>
         )}
       </div>
+
+      <QuoteStrip
+        board={quoteState.board}
+        error={quoteState.error}
+        onRefresh={quoteState.refresh}
+        navigate={navigate}
+      />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         {/* ---------------- main column ---------------- */}
@@ -271,11 +297,19 @@ raw: ${job.diagnostics.raw}`}
                 }
               />
               <Row
-                label="实时行情覆盖"
+                label="日线报价覆盖"
                 value={
                   brief.portfolio_summary.quote_coverage_ratio === null
                     ? UNKNOWN
                     : `${Math.round(brief.portfolio_summary.quote_coverage_ratio * 100)}%`
+                }
+              />
+              <Row
+                label="盘中参考"
+                value={
+                  quoteState.board
+                    ? `${quoteState.board.market_state_label} · ${quoteState.board.quotes.length} 个`
+                    : "读取中"
                 }
               />
               <Row
@@ -290,6 +324,9 @@ raw: ${job.diagnostics.raw}`}
 
             <p className="mt-2 border-t border-line pt-2 text-2xs leading-[16px] text-text-muted">
               {brief.portfolio_summary.concentration_note}
+            </p>
+            <p className="mt-1 text-2xs leading-[16px] text-text-muted">
+              盘中参考价只用于观察，不进入正式估值；日线报价与持仓市值仍以账本为准。
             </p>
 
             <p className="mt-2.5 rounded-control border border-warn-soft bg-warn-bg p-2 text-2xs leading-[16px] text-warn">
@@ -354,6 +391,73 @@ raw: ${job.diagnostics.raw}`}
         </aside>
       </div>
     </PageFrame>
+  );
+}
+
+/**
+ * A compact, always-visible intraday strip on the first page.
+ *
+ * The big headline above is the *formal valuation* date (daily closes from the ledger).
+ * This strip is the only place on Today that shows live-ish prices, and it says so:
+ * 60-second cadence, provider, timestamp, and "不进入正式估值" on every render.
+ */
+function QuoteStrip({
+  board,
+  error,
+  onRefresh,
+  navigate,
+}: {
+  board: QuoteBoard | null;
+  error: string | null;
+  onRefresh: () => void;
+  navigate: (route: Route) => void;
+}) {
+  const quotes = board?.quotes.slice(0, 4) ?? [];
+  return (
+    <Card className="mb-4 p-3.5" as="div">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-text">盘中参考</span>
+          <Tag tone={board ? "ok" : "warn"}>{board?.market_state_label ?? "读取中"}</Tag>
+          <span className="text-2xs text-text-muted">
+            {board
+              ? `${formatDateTime(board.fetched_at)} · ${board.providers.join("、") || "提供方未知"} · 不进入正式估值`
+              : "正在读取盘中行情…"}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <LinkButton onClick={onRefresh} ariaLabel="刷新盘中参考价">
+            <RefreshCw size={13} /> 刷新
+          </LinkButton>
+          <LinkButton onClick={() => navigate({ name: "quotes" })} className="text-accent">
+            查看全部行情 →
+          </LinkButton>
+        </div>
+      </div>
+
+      {error ? (
+        <p className="text-sm text-warn">盘中行情暂不可用：{error}。正式估值不受影响。</p>
+      ) : quotes.length ? (
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {quotes.map((item) => (
+            <div key={item.symbol} className="rounded-control border border-line bg-surface-2 px-2.5 py-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="truncate text-sm font-semibold text-text">{item.name}</span>
+                <span className={`metric text-md font-semibold ${changeToneClass(item.change_pct)}`}>
+                  {formatQuotePrice(item.price)}
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-center justify-between text-2xs text-text-muted">
+                <span>{item.symbol}</span>
+                <span className={changeToneClass(item.change_pct)}>{formatSignedPercent(item.change_pct, 2)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-text-muted">暂无可用盘中报价；不会用 0 或昨天收盘价替代。</p>
+      )}
+    </Card>
   );
 }
 

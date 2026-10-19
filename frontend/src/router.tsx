@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type RouteName = "today" | "holdings" | "research" | "opportunities" | "review" | "settings";
+export type RouteName = "today" | "holdings" | "quotes" | "research" | "opportunities" | "review" | "settings";
 
 export interface Route {
   name: RouteName;
@@ -20,6 +20,7 @@ export interface Route {
 export const NAV_ROUTES: { name: RouteName; label: string }[] = [
   { name: "today", label: "今日" },
   { name: "holdings", label: "持仓" },
+  { name: "quotes", label: "行情" },
   { name: "research", label: "研究" },
   { name: "opportunities", label: "机会" },
   { name: "review", label: "复盘" },
@@ -37,6 +38,8 @@ export function parseHash(hash: string): Route {
   switch (name) {
     case "holdings":
       return { name: "holdings" };
+    case "quotes":
+      return { name: "quotes" };
     case "research":
       return tail ? { name: "research", symbol: decodeURIComponent(tail) } : { name: "research" };
     case "opportunities":

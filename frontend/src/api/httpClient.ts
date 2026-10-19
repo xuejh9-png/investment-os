@@ -19,6 +19,7 @@ import type {
   MarketEvent,
   NotificationItem,
   OpportunityCandidate,
+  QuoteBoard,
   ResearchDossier,
   WatchItem,
 } from "../types";
@@ -140,6 +141,7 @@ export function createUnavailableClient(reason: string): ApiClient {
     getOpportunities: fail,
     getDecisions: fail,
     getNotifications: fail,
+    getQuotes: fail,
     getSnapshot: fail,
   } as ApiClient;
 }
@@ -156,6 +158,11 @@ export function createHttpClient(config: BridgeConfig): ApiClient {
     getOpportunities: () => get<OpportunityCandidate[]>(config, "/api/opportunities"),
     getDecisions: () => get<DecisionRecord[]>(config, "/api/decisions"),
     getNotifications: () => get<NotificationItem[]>(config, "/api/notifications"),
+    getQuotes: (symbols, force = false) =>
+      get<QuoteBoard>(
+        config,
+        `/api/quotes?symbols=${encodeURIComponent(symbols.join(","))}&force=${force ? "true" : "false"}`,
+      ),
     getSnapshot: (s) => get<AppData>(config, `/api/snapshot?scenario=${s}`),
   };
 }

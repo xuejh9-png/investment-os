@@ -14,6 +14,7 @@ import {
   ChevronsLeft,
   History,
   Home,
+  LineChart,
   Radar,
   Search,
   Settings2,
@@ -28,6 +29,7 @@ import { Tag } from "./ui";
 const NAV_ICONS: Record<RouteName, typeof Home> = {
   today: Home,
   holdings: Wallet,
+  quotes: LineChart,
   research: BookOpen,
   opportunities: Radar,
   review: History,

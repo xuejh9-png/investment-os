@@ -14,6 +14,7 @@ import type {
   MarketEvent,
   NotificationItem,
   OpportunityCandidate,
+  QuoteBoard,
   ResearchDossier,
   ScenarioKey,
   WatchItem,
@@ -42,6 +43,8 @@ export interface ApiClient {
   getDecisions(scenario: ScenarioKey): Promise<DecisionRecord[]>;
   /** GET /api/notifications */
   getNotifications(scenario: ScenarioKey): Promise<NotificationItem[]>;
+  /** GET /api/quotes — display-only intraday reference prices, never a valuation input. */
+  getQuotes(symbols: string[], force?: boolean): Promise<QuoteBoard>;
   /** Full snapshot used for first paint; mirrors a single BFF aggregation call. */
   getSnapshot(scenario: ScenarioKey): Promise<AppData>;
 }

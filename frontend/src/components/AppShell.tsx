@@ -12,6 +12,7 @@ import { useApp } from "../state/app";
 import type { Route } from "../router";
 import { Holdings } from "../pages/Holdings";
 import { Opportunities } from "../pages/Opportunities";
+import { Quotes } from "../pages/Quotes";
 import { Research } from "../pages/Research";
 import { Review } from "../pages/Review";
 import { Settings } from "../pages/Settings";
@@ -58,6 +59,8 @@ function PageContent({ route, navigate }: { route: Route; navigate: (route: Rout
   switch (route.name) {
     case "holdings":
       return <Holdings navigate={navigate} />;
+    case "quotes":
+      return <Quotes />;
     case "research":
       return <Research route={route} navigate={navigate} />;
     case "opportunities":

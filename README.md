@@ -347,7 +347,10 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 > [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
 > 两个外部课题的核查报告：[`docs/STOCKANA_V2_AUDIT.html`](docs/STOCKANA_V2_AUDIT.html)（旧量化模型能否复用）、
 > [`docs/WALLSTREETCN_SOURCE_REVIEW.html`](docs/WALLSTREETCN_SOURCE_REVIEW.html)（资讯源授权边界）。
-> 最近一次施工的完整记录（改了什么/怎么验证/怎么回滚）：[`docs/20261019_HANDOFF.md`](docs/20261019_HANDOFF.md)。
+> 最近一次施工的完整记录（改了什么/怎么验证/怎么回滚）：[`docs/20261020_G1_HANDOFF.md`](docs/20261020_G1_HANDOFF.md)、
+> [`docs/20261019_HANDOFF.md`](docs/20261019_HANDOFF.md)。
+> V0.3 的数据可行性审计：[`docs/G1_DATA_SOURCE_AUDIT.html`](docs/G1_DATA_SOURCE_AUDIT.html)、
+> [`docs/G0_BASELINE_AND_RETIREMENT.md`](docs/G0_BASELINE_AND_RETIREMENT.md)。
 > 活动问题清单维护在 [`CURRENT_TASK.md`](CURRENT_TASK.md) 的「遗留问题」一节。
 
 - **R-1 演示价污染（已缓解，根源未除）**：正式账本 `quotes_daily` 里此刻就有 **8 条
@@ -387,6 +390,35 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
   桌面 bridge 启动时若快照缺失或超过 12 小时，会在后台线程重建。
 - **依赖**：sidecar 新增 `requests`（腾讯网关对 urllib 的 TLS 指纹返回 501）。
 - 施工说明与遗留问题：`docs/20261019_RESEARCH_LAB_HANDOFF.md`、`CURRENT_TASK.md` T-2026-10-19-06。
+
+---
+
+## 13. PIT 研究数据层（2026-10-20 新增，V0.3 · G1）
+
+V0.3 的第一块地基。它回答的不是「价格怎么走」，而是「**2018 年 10 月 1 日，一个投资者
+真正能看到哪一期财报**」——这两个问题的失败方式完全不同，所以数据也分开存。
+
+| 项 | 内容 |
+|---|---|
+| 位置 | `$APP_DATA_DIR/research/pit.db`（独立文件，与 `research.db`、正式账本都无连接） |
+| 代码 | `investment_os/research/pit/`：`store.py` / `sources.py` / `audit.py` / `report.py` |
+| 数据源 | BaoStock（主：证券主数据、日线、ST/停牌、财务公告日）+ 东财数据中心（交叉校验） |
+| 规则 | 财报在公告日的**下一个交易日**才可用；缺失存 `NULL`；数值变更生成新版本，不覆盖历史 |
+| 命令 | `pit-audit`（审计）、`pit-early-check`（2012–2015 抽检）、`pit-report`（渲染 HTML） |
+| 报告 | [`docs/G1_DATA_SOURCE_AUDIT.html`](docs/G1_DATA_SOURCE_AUDIT.html)、[`docs/G0_BASELINE_AND_RETIREMENT.md`](docs/G0_BASELINE_AND_RETIREMENT.md) |
+| 依赖 | `baostock`（**仅研究环境**，可选；桌面运行时不需要它） |
+
+2026-10-20 实跑：5,563 只证券（含 339 只退市）、36 只样本、15,092 条财务事实、
+公告日缺失 0 条、三个历史观察日 **0 条未来数据泄漏**、两源同口径 EPS 一致率 98.6%。
+
+⚠️ 两条必须记住的口径：
+
+- BaoStock 的 `netProfit` 是**合并净利润（含少数股东）**，不是归母；算 PE 要用 `epsTTM`
+  （期末股本口径）或自算「归母利润 ÷ 期末总股本」。用 `netProfit` 算会算错。
+- 免费源**没有历史行业分类**，也**没有财报更正版本**。别把「今天的行业」当成「当时的行业」，
+  也别指望还原 2026 年以前的追溯调整。
+
+> V0.3 的阶段计划与停产门见 GitHub Issue #6；本轮只完成 G0 与 G1，界面与策略结论均未开始。
 
 ---
 

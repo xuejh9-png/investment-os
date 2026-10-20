@@ -1,0 +1,1579 @@
+{
+  "batch": "g1-20261020T150454",
+  "generated_at": "2026-10-20T15:04:54",
+  "elapsed_s": 48.3,
+  "config": {
+    "start_year": 2016,
+    "end_year": 2025,
+    "bar_start": "2012-01-01",
+    "delisted_count": 6,
+    "sample_size": 36,
+    "as_of_dates": [
+      "2018-10-01",
+      "2020-07-01",
+      "2024-01-02"
+    ]
+  },
+  "securities": {
+    "total": 5563,
+    "listed": 5224,
+    "delisted": 339,
+    "by_board": {
+      "主板": 3489,
+      "科创板": 621,
+      "创业板": 1453
+    },
+    "delisted_by_board": {
+      "主板": 294,
+      "科创板": 3,
+      "创业板": 42
+    },
+    "earliest_ipo": "1990-12-10",
+    "latest_delisting": "2026-10-19",
+    "suspect_delisted": 2,
+    "as_of_today": "2026-10-20",
+    "missing_core_symbols": []
+  },
+  "coverage": {
+    "sample_symbols": 36,
+    "bars_total": 109107,
+    "bars_with_halt_days": 30,
+    "bars_with_st_days": 6,
+    "facts_total": 15092,
+    "facts_undated": 0,
+    "facts_undated_pct": 0.0,
+    "facts_null_values": 1283,
+    "facts_null_pct": 8.5
+  },
+  "bars": {
+    "sh.600519": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 3,
+      "halt_with_price": 3,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.601318": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 3,
+      "halt_with_price": 3,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.600036": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 12,
+      "halt_with_price": 12,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.600030": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 18,
+      "halt_with_price": 18,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 6
+    },
+    "sh.601857": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 2,
+      "halt_with_price": 2,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.600028": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 1,
+      "halt_with_price": 1,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.601088": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 75,
+      "halt_with_price": 75,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 10
+    },
+    "sh.600585": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 9,
+      "halt_with_price": 9,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.600887": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 29,
+      "halt_with_price": 29,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.600690": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 93,
+      "halt_with_price": 93,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000001": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 12,
+      "halt_with_price": 12,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000002": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 151,
+      "halt_with_price": 151,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000333": {
+      "days": 3176,
+      "first": "2013-09-18",
+      "last": "2026-10-19",
+      "halt_days": 62,
+      "halt_with_price": 62,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000651": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 162,
+      "halt_with_price": 162,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000858": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 61,
+      "halt_with_price": 61,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000895": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 20,
+      "halt_with_price": 20,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000568": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 19,
+      "halt_with_price": 19,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.000725": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 10,
+      "halt_with_price": 10,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.300750": {
+      "days": 2026,
+      "first": "2018-06-11",
+      "last": "2026-10-19",
+      "halt_days": 0,
+      "halt_with_price": 0,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.300059": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 58,
+      "halt_with_price": 58,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.300124": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 16,
+      "halt_with_price": 16,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.300760": {
+      "days": 1942,
+      "first": "2018-10-16",
+      "last": "2026-10-19",
+      "halt_days": 0,
+      "halt_with_price": 0,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.300015": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 19,
+      "halt_with_price": 19,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sz.300142": {
+      "days": 3589,
+      "first": "2012-01-04",
+      "last": "2026-10-19",
+      "halt_days": 270,
+      "halt_with_price": 270,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 2
+    },
+    "sh.688111": {
+      "days": 1676,
+      "first": "2019-11-18",
+      "last": "2026-10-19",
+      "halt_days": 0,
+      "halt_with_price": 0,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.688981": {
+      "days": 1516,
+      "first": "2020-07-16",
+      "last": "2026-10-19",
+      "halt_days": 6,
+      "halt_with_price": 6,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 6
+    },
+    "sh.688036": {
+      "days": 1706,
+      "first": "2019-09-30",
+      "last": "2026-10-19",
+      "halt_days": 0,
+      "halt_with_price": 0,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.688169": {
+      "days": 1614,
+      "first": "2020-02-21",
+      "last": "2026-10-19",
+      "halt_days": 0,
+      "halt_with_price": 0,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.688012": {
+      "days": 1755,
+      "first": "2019-07-22",
+      "last": "2026-10-19",
+      "halt_days": 9,
+      "halt_with_price": 9,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 9
+    },
+    "sh.688008": {
+      "days": 1755,
+      "first": "2019-07-22",
+      "last": "2026-10-19",
+      "halt_days": 0,
+      "halt_with_price": 0,
+      "st_days": 0,
+      "missing_close": 0,
+      "missing_amount": 0
+    },
+    "sh.600687": {
+      "days": 2226,
+      "first": "2012-01-04",
+      "last": "2021-03-03",
+      "halt_days": 359,
+      "halt_with_price": 359,
+      "st_days": 424,
+      "missing_close": 0,
+      "missing_amount": 2
+    },
+    "sh.600145": {
+      "days": 2507,
+      "first": "2012-01-04",
+      "last": "2022-04-28",
+      "halt_days": 1303,
+      "halt_with_price": 1303,
+      "st_days": 2086,
+      "missing_close": 0,
+      "missing_amount": 24
+    },
+    "sz.002499": {
+      "days": 2743,
+      "first": "2012-01-04",
+      "last": "2023-04-18",
+      "halt_days": 199,
+      "halt_with_price": 199,
+      "st_days": 950,
+      "missing_close": 0,
+      "missing_amount": 37
+    },
+    "sz.002089": {
+      "days": 2985,
+      "first": "2012-01-04",
+      "last": "2024-04-18",
+      "halt_days": 314,
+      "halt_with_price": 314,
+      "st_days": 1189,
+      "missing_close": 0,
+      "missing_amount": 31
+    },
+    "sh.600225": {
+      "days": 3197,
+      "first": "2012-01-04",
+      "last": "2025-03-06",
+      "halt_days": 185,
+      "halt_with_price": 185,
+      "st_days": 830,
+      "missing_close": 0,
+      "missing_amount": 36
+    },
+    "sz.300379": {
+      "days": 2914,
+      "first": "2014-01-28",
+      "last": "2026-01-21",
+      "halt_days": 141,
+      "halt_with_price": 141,
+      "st_days": 163,
+      "missing_close": 0,
+      "missing_amount": 25
+    }
+  },
+  "facts": {
+    "sh.600519": {
+      "facts": 616,
+      "periods": 56,
+      "period_first": "2012-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 27,
+      "conservative_dates": 0
+    },
+    "sh.601318": {
+      "facts": 616,
+      "periods": 56,
+      "period_first": "2012-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 141,
+      "conservative_dates": 0
+    },
+    "sh.600036": {
+      "facts": 616,
+      "periods": 56,
+      "period_first": "2012-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 140,
+      "conservative_dates": 0
+    },
+    "sh.600030": {
+      "facts": 616,
+      "periods": 56,
+      "period_first": "2012-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 140,
+      "conservative_dates": 0
+    },
+    "sh.601857": {
+      "facts": 616,
+      "periods": 56,
+      "period_first": "2012-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 28,
+      "conservative_dates": 0
+    },
+    "sh.600028": {
+      "facts": 616,
+      "periods": 56,
+      "period_first": "2012-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 29,
+      "conservative_dates": 0
+    },
+    "sh.601088": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sh.600585": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sh.600887": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sh.600690": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.000001": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 100,
+      "conservative_dates": 0
+    },
+    "sz.000002": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 27,
+      "conservative_dates": 0
+    },
+    "sz.000333": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.000651": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.000858": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.000895": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.000568": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.000725": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 28,
+      "conservative_dates": 0
+    },
+    "sz.300750": {
+      "facts": 352,
+      "periods": 32,
+      "period_first": "2018-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 15,
+      "conservative_dates": 0
+    },
+    "sz.300059": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.300124": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.300760": {
+      "facts": 352,
+      "periods": 32,
+      "period_first": "2018-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 16,
+      "conservative_dates": 0
+    },
+    "sz.300015": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 20,
+      "conservative_dates": 0
+    },
+    "sz.300142": {
+      "facts": 440,
+      "periods": 40,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 30,
+      "conservative_dates": 0
+    },
+    "sh.688111": {
+      "facts": 264,
+      "periods": 24,
+      "period_first": "2020-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 13,
+      "conservative_dates": 0
+    },
+    "sh.688981": {
+      "facts": 264,
+      "periods": 24,
+      "period_first": "2020-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 11,
+      "conservative_dates": 0
+    },
+    "sh.688036": {
+      "facts": 264,
+      "periods": 24,
+      "period_first": "2020-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 12,
+      "conservative_dates": 0
+    },
+    "sh.688169": {
+      "facts": 264,
+      "periods": 24,
+      "period_first": "2020-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 16,
+      "conservative_dates": 0
+    },
+    "sh.688012": {
+      "facts": 264,
+      "periods": 24,
+      "period_first": "2020-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 14,
+      "conservative_dates": 0
+    },
+    "sh.688008": {
+      "facts": 264,
+      "periods": 24,
+      "period_first": "2020-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 13,
+      "conservative_dates": 0
+    },
+    "sh.600687": {
+      "facts": 297,
+      "periods": 27,
+      "period_first": "2016-03-31",
+      "period_last": "2022-09-30",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 43,
+      "conservative_dates": 0
+    },
+    "sh.600145": {
+      "facts": 253,
+      "periods": 23,
+      "period_first": "2016-03-31",
+      "period_last": "2021-09-30",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 44,
+      "conservative_dates": 0
+    },
+    "sz.002499": {
+      "facts": 297,
+      "periods": 27,
+      "period_first": "2016-03-31",
+      "period_last": "2022-09-30",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 29,
+      "conservative_dates": 0
+    },
+    "sz.002089": {
+      "facts": 374,
+      "periods": 34,
+      "period_first": "2016-03-31",
+      "period_last": "2024-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 35,
+      "conservative_dates": 0
+    },
+    "sh.600225": {
+      "facts": 418,
+      "periods": 38,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 53,
+      "conservative_dates": 0
+    },
+    "sz.300379": {
+      "facts": 429,
+      "periods": 39,
+      "period_first": "2016-03-31",
+      "period_last": "2025-09-30",
+      "fields": [
+        "cfo_to_np",
+        "cfo_to_or",
+        "current_ratio",
+        "eps_ttm",
+        "gross_margin",
+        "liability_to_asset",
+        "main_revenue",
+        "net_margin",
+        "net_profit",
+        "roe_avg",
+        "total_share"
+      ],
+      "undated": 0,
+      "undated_pct": 0.0,
+      "null_values": 39,
+      "conservative_dates": 0
+    }
+  },
+  "field_coverage": {
+    "cfo_to_np": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 135,
+      "null_pct": 9.84,
+      "undated": 0
+    },
+    "cfo_to_or": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 5,
+      "null_pct": 0.36,
+      "undated": 0
+    },
+    "current_ratio": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 208,
+      "null_pct": 15.16,
+      "undated": 0
+    },
+    "eps_ttm": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 0,
+      "null_pct": 0.0,
+      "undated": 0
+    },
+    "gross_margin": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 216,
+      "null_pct": 15.74,
+      "undated": 0
+    },
+    "liability_to_asset": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 0,
+      "null_pct": 0.0,
+      "undated": 0
+    },
+    "main_revenue": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 700,
+      "null_pct": 51.02,
+      "undated": 0
+    },
+    "net_margin": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 6,
+      "null_pct": 0.44,
+      "undated": 0
+    },
+    "net_profit": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 0,
+      "null_pct": 0.0,
+      "undated": 0
+    },
+    "roe_avg": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 13,
+      "null_pct": 0.95,
+      "undated": 0
+    },
+    "total_share": {
+      "rows": 1372,
+      "symbols": 36,
+      "nulls": 0,
+      "null_pct": 0.0,
+      "undated": 0
+    }
+  },
+  "delisted": [
+    {
+      "symbol": "sh.600687",
+      "name": "退市刚泰",
+      "out_date": "2021-03-03",
+      "bars": 2226,
+      "last_bar": "2021-03-03",
+      "has_bars_after_delisting": false,
+      "facts": 297,
+      "period_first": "2016-03-31",
+      "period_last": "2022-09-30",
+      "undated": 0
+    },
+    {
+      "symbol": "sh.600145",
+      "name": "退市新亿",
+      "out_date": "2022-04-28",
+      "bars": 2507,
+      "last_bar": "2022-04-28",
+      "has_bars_after_delisting": false,
+      "facts": 253,
+      "period_first": "2016-03-31",
+      "period_last": "2021-09-30",
+      "undated": 0
+    },
+    {
+      "symbol": "sz.002499",
+      "name": "科林退",
+      "out_date": "2023-04-18",
+      "bars": 2743,
+      "last_bar": "2023-04-18",
+      "has_bars_after_delisting": false,
+      "facts": 297,
+      "period_first": "2016-03-31",
+      "period_last": "2022-09-30",
+      "undated": 0
+    },
+    {
+      "symbol": "sz.002089",
+      "name": "新海退",
+      "out_date": "2024-04-18",
+      "bars": 2985,
+      "last_bar": "2024-04-18",
+      "has_bars_after_delisting": false,
+      "facts": 374,
+      "period_first": "2016-03-31",
+      "period_last": "2024-12-31",
+      "undated": 0
+    },
+    {
+      "symbol": "sh.600225",
+      "name": "退市卓朗",
+      "out_date": "2025-03-06",
+      "bars": 3197,
+      "last_bar": "2025-03-06",
+      "has_bars_after_delisting": false,
+      "facts": 418,
+      "period_first": "2016-03-31",
+      "period_last": "2025-12-31",
+      "undated": 0
+    },
+    {
+      "symbol": "sz.300379",
+      "name": "东通退",
+      "out_date": "2026-01-22",
+      "bars": 2914,
+      "last_bar": "2026-01-21",
+      "has_bars_after_delisting": false,
+      "facts": 429,
+      "period_first": "2016-03-31",
+      "period_last": "2025-09-30",
+      "undated": 0
+    }
+  ],
+  "time_machine": {
+    "2018-10-01": {
+      "symbols_with_visible_facts": 30,
+      "newest_period_end_seen": "2018-06-30",
+      "distinct_periods": [
+        "2018-03-31",
+        "2018-06-30"
+      ],
+      "leaks": [],
+      "leak_count": 0
+    },
+    "2020-07-01": {
+      "symbols_with_visible_facts": 36,
+      "newest_period_end_seen": "2020-03-31",
+      "distinct_periods": [
+        "2019-09-30",
+        "2020-03-31"
+      ],
+      "leaks": [],
+      "leak_count": 0
+    },
+    "2024-01-02": {
+      "symbols_with_visible_facts": 36,
+      "newest_period_end_seen": "2023-09-30",
+      "distinct_periods": [
+        "2021-09-30",
+        "2022-09-30",
+        "2023-09-30"
+      ],
+      "leaks": [],
+      "leak_count": 0
+    }
+  },
+  "reconciliation": {
+    "eps_pairs": 144,
+    "eps_within_1pct": 86,
+    "eps_within_pct": 59.72,
+    "eps_max_rel_diff": 0.788363,
+    "eps_worst": [
+      {
+        "symbol": "sh.601318",
+        "period_end": "2014-12-31",
+        "baostock": 4.417257,
+        "eastmoney": 2.47,
+        "rel_diff": 0.7883631578947368
+      },
+      {
+        "symbol": "sh.600028",
+        "period_end": "2012-12-31",
+        "baostock": 0.73135,
+        "eastmoney": 0.562,
+        "rel_diff": 0.3013345195729535
+      },
+      {
+        "symbol": "sh.601318",
+        "period_end": "2022-12-31",
+        "baostock": 4.582762,
+        "eastmoney": 6.36,
+        "rel_diff": 0.27943993710691833
+      },
+      {
+        "symbol": "sh.600690",
+        "period_end": "2020-12-31",
+        "baostock": 0.983246,
+        "eastmoney": 1.34,
+        "rel_diff": 0.26623432835820904
+      },
+      {
+        "symbol": "sh.600036",
+        "period_end": "2013-12-31",
+        "baostock": 2.051678,
+        "eastmoney": 2.3,
+        "rel_diff": 0.10796608695652171
+      }
+    ],
+    "implied_pairs": 144,
+    "implied_within_2pct": 142,
+    "implied_within_pct": 98.61,
+    "implied_max_rel_diff": 0.245334,
+    "implied_worst": [
+      {
+        "symbol": "sh.601318",
+        "period_end": "2022-12-31",
+        "baostock": 4.582762,
+        "implied": 6.072567506645417,
+        "rel_diff": 0.2453337085203371
+      },
+      {
+        "symbol": "sh.601088",
+        "period_end": "2024-12-31",
+        "baostock": 2.952963,
+        "implied": 2.808714495412449,
+        "rel_diff": 0.051357482158886594
+      },
+      {
+        "symbol": "sh.600028",
+        "period_end": "2022-12-31",
+        "baostock": 0.552994,
+        "implied": 0.5594996657286253,
+        "rel_diff": 0.011627648999849038
+      },
+      {
+        "symbol": "sh.600028",
+        "period_end": "2020-12-31",
+        "baostock": 0.271939,
+        "implied": 0.27480521667604585,
+        "rel_diff": 0.01042999369049352
+      },
+      {
+        "symbol": "sh.601857",
+        "period_end": "2018-12-31",
+        "baostock": 0.287317,
+        "implied": 0.28974820609216817,
+        "rel_diff": 0.008390754596750878
+      }
+    ],
+    "profit_pairs": 576,
+    "profit_identical": 56,
+    "profit_identical_pct": 9.72,
+    "profit_sign_flips": 1,
+    "profit_worst": [
+      {
+        "symbol": "sh.601857",
+        "period_end": "2016-06-30",
+        "rel_diff": 31.009469696969695,
+        "sign_flip": false
+      },
+      {
+        "symbol": "sh.601857",
+        "period_end": "2016-09-30",
+        "rel_diff": 11.056844547563806,
+        "sign_flip": false
+      },
+      {
+        "symbol": "sh.601857",
+        "period_end": "2016-12-31",
+        "rel_diff": 2.7232911392405064,
+        "sign_flip": false
+      },
+      {
+        "symbol": "sz.000002",
+        "period_end": "2024-03-31",
+        "rel_diff": 1.9152488388497126,
+        "sign_flip": true
+      },
+      {
+        "symbol": "sz.000002",
+        "period_end": "2019-03-31",
+        "rel_diff": 1.8608409466154252,
+        "sign_flip": false
+      }
+    ],
+    "announce_date_mismatches": [],
+    "announce_date_mismatch_count": 0,
+    "errors": []
+  },
+  "source_limits": {
+    "industry_snapshot": {
+      "rows": 5560,
+      "as_of_date": "2026-10-19",
+      "labels_present": 5224,
+      "delisted_without_label": 339,
+      "delisted_total": 339
+    },
+    "valuation_series": {
+      "probe_code": "600519",
+      "first_year_with_rows": 2018,
+      "rows_in_2026": 189
+    },
+    "not_covered": [
+      "北交所",
+      "B股"
+    ]
+  },
+  "timing": {
+    "per_stock_bars_s": 4.08,
+    "per_stock_facts_s": 20.07,
+    "estimated_full_market_bars_h": 6.3,
+    "estimated_full_market_facts_h": 30.8
+  },
+  "failures": [],
+  "gaps": [
+    "两源净利润一致率仅 9.72%：这是合并口径与归母口径的差别，不是数据错误。任何用 netProfit 直接算 PE 的实现都是错的，必须用 epsTTM 或自算归母利润。",
+    "行业分类只有当期快照（更新日 2026-10-19），且 339 只退市股没有行业标签：按‘当时所属行业中位数’比较估值的规则无法严格复现。",
+    "东财逐日 PE/PB 序列最早只到 2018 年，2012–2017 的估值分位必须自算（收盘价 ÷ 当时已知的 TTM 利润），不能直接用现成 PE 列。"
+  ]
+}

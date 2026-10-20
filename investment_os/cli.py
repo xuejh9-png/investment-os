@@ -30,6 +30,47 @@ def build_parser() -> argparse.ArgumentParser:
     research.add_argument("--top", type=int, default=400, help="股票池大小（按当日成交额）")
     research.add_argument("--positions", type=int, default=15, help="每个策略持仓数")
     research.add_argument("--no-refresh", action="store_true", help="复用已下载日线，不重新抓取")
+    pit = sub.add_parser(
+        "pit-audit", help="G1：审计 PIT 数据源（公告日、退市覆盖、金额核对、时光机）"
+    )
+    pit.add_argument("--start-year", type=int, default=2016)
+    pit.add_argument("--end-year", type=int, default=2025)
+    pit.add_argument("--bar-start", default="2012-01-01")
+    pit.add_argument("--delisted", type=int, default=6, help="退市样本数量")
+    pit.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT / "artifacts" / "pit-audit" / "g1_coverage.json",
+    )
+    pit.add_argument(
+        "--html",
+        type=Path,
+        default=ROOT / "docs" / "G1_DATA_SOURCE_AUDIT.html",
+        help="把审计结果渲染成单文件 HTML 报告",
+    )
+    early = sub.add_parser(
+        "pit-early-check", help="G1：抽检 2016 年以前的财报是否可取且有公告日"
+    )
+    early.add_argument("--start-year", type=int, default=2012)
+    early.add_argument("--end-year", type=int, default=2015)
+    early.add_argument("--symbols", type=int, default=6)
+    early.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT / "artifacts" / "pit-audit" / "g1_early.json",
+    )
+    report = sub.add_parser("pit-report", help="由审计 JSON 渲染 G1 HTML 报告")
+    report.add_argument(
+        "--input", type=Path,
+        default=ROOT / "artifacts" / "pit-audit" / "g1_coverage.json",
+    )
+    report.add_argument(
+        "--early", type=Path,
+        default=ROOT / "artifacts" / "pit-audit" / "g1_early.json",
+    )
+    report.add_argument(
+        "--html", type=Path, default=ROOT / "docs" / "G1_DATA_SOURCE_AUDIT.html"
+    )
     backup = sub.add_parser("backup")
     backup.add_argument("--output", type=Path)
     export = sub.add_parser("export")
@@ -39,6 +80,82 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+    if args.command == "pit-report":
+        from hashlib import sha256
+
+        from investment_os.research.pit.report import render_html
+
+        payload = json.loads(args.input.read_text(encoding="utf-8"))
+        if args.early and args.early.exists():
+            payload["early_check"] = json.loads(args.early.read_text(encoding="utf-8"))
+        ledger = Path.home() / "Library" / "Application Support" / \
+            "com.investmentos.desktop" / "data" / "investment_os.db"
+        ledger_sha = sha256(ledger.read_bytes()).hexdigest() if ledger.exists() else None
+        args.html.parent.mkdir(parents=True, exist_ok=True)
+        args.html.write_text(render_html(payload, ledger_sha=ledger_sha), encoding="utf-8")
+        print(json.dumps({"html": str(args.html), "bytes": args.html.stat().st_size},
+                         ensure_ascii=False))
+        return
+    if args.command == "pit-early-check":
+        from investment_os.research.pit.audit import early_check
+
+        payload = early_check(
+            start_year=args.start_year,
+            end_year=args.end_year,
+            symbols=args.symbols,
+        )
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2),
+                               encoding="utf-8")
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    if args.command == "pit-audit":
+        from investment_os.research.pit.audit import run_audit
+
+        payload = run_audit(
+            start_year=args.start_year,
+            end_year=args.end_year,
+            bar_start=args.bar_start,
+            delisted_count=args.delisted,
+            output=args.output,
+        )
+        if args.html:
+            from hashlib import sha256
+
+            from investment_os.research.pit.report import render_html
+
+            ledger = Path.home() / "Library" / "Application Support" / \
+                "com.investmentos.desktop" / "data" / "investment_os.db"
+            ledger_sha = (
+                sha256(ledger.read_bytes()).hexdigest() if ledger.exists() else None
+            )
+            args.html.parent.mkdir(parents=True, exist_ok=True)
+            args.html.write_text(
+                render_html(payload, ledger_sha=ledger_sha), encoding="utf-8"
+            )
+        print(
+            json.dumps(
+                {
+                    "batch": payload["batch"],
+                    "securities": payload["securities"],
+                    "coverage": payload["coverage"],
+                    "reconciliation": {
+                        k: payload["reconciliation"][k]
+                        for k in ("pairs", "within_pct", "max_rel_diff")
+                    },
+                    "time_machine": {
+                        day: v["newest_period_end_seen"]
+                        for day, v in payload["time_machine"].items()
+                    },
+                    "leaks": sum(v["leak_count"] for v in payload["time_machine"].values()),
+                    "gaps": payload["gaps"],
+                    "output": str(args.output),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return
     if args.command == "research-build":
         from investment_os.research.snapshot import build_snapshot
 

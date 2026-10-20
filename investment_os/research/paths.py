@@ -35,6 +35,16 @@ def research_db_path() -> Path:
     return research_dir() / "research.db"
 
 
+def pit_db_path() -> Path:
+    """Point-in-time database.
+
+    A separate file on purpose: the PIT layer has its own schema, its own rebuild cost
+    (hours, not minutes) and its own failure mode. Deleting ``pit.db`` must never touch
+    the price-only experiments in ``research.db``.
+    """
+    return research_dir() / "pit.db"
+
+
 def experiments_dir() -> Path:
     path = research_dir() / "experiments"
     path.mkdir(parents=True, exist_ok=True)

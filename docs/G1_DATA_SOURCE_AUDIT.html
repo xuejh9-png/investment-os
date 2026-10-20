@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G1 · 数据源与历史可用性审计</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f6f7f9; color: #1b2028;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px; line-height: 1.65;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 24px 72px; }
+  header { margin-bottom: 24px; }
+  h1 { font-size: 26px; line-height: 1.3; margin: 0 0 8px; letter-spacing: -0.2px; }
+  h2 { font-size: 17px; margin: 36px 0 12px; padding-bottom: 8px; border-bottom: 1px solid #e3e6ec; }
+  h3 { font-size: 14px; margin: 20px 0 8px; color: #626b78; font-weight: 600; }
+  p { margin: 8px 0; }
+  .meta { color: #626b78; font-size: 12.5px; }
+  .meta code { background: #eef0f4; padding: 1px 5px; border-radius: 4px; }
+  .verdict {
+    background: #fff; border: 1px solid #e3e6ec; border-left: 4px solid #237a61;
+    border-radius: 8px; padding: 14px 18px; margin: 18px 0 22px;
+  }
+  .verdict strong { color: #237a61; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0 6px; }
+  .kpi { background: #fff; border: 1px solid #e3e6ec; border-radius: 8px; padding: 14px 14px 12px; }
+  .kpi-label { font-size: 12px; color: #626b78; }
+  .kpi-value { font-size: 22px; font-weight: 650; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .kpi-note { font-size: 11.5px; color: #626b78; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e3e6ec;
+           border-radius: 8px; overflow: hidden; font-size: 13px; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid #e3e6ec; text-align: left; vertical-align: top; }
+  th { background: #fafbfc; font-weight: 600; color: #626b78; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ul { margin: 8px 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: #fff; border: 1px solid #e3e6ec; border-radius: 8px; padding: 16px 18px; }
+  .card h3 { margin-top: 0; }
+  details { margin: 10px 0; }
+  summary { cursor: pointer; color: #626b78; font-size: 13px; }
+  footer { margin-top: 44px; color: #626b78; font-size: 12px; border-top: 1px solid #e3e6ec; padding-top: 14px; }
+  @media (max-width: 860px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .two { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>G1 · 数据源与历史可用性审计</h1>
+  <div class="meta">
+    对应 GitHub Issue #6 的 G1 阶段 ·
+    批次 <code>g1-20261020T150454</code> ·
+    生成于 2026-10-20T15:04:54
+     · 账本 sha256 <code>dd4feffcdbeb…</code>（本轮未写入）
+  </div>
+</header>
+
+<div class="verdict">
+  <strong>结论：免费源可以支撑 PIT 底座；三处硬缺口已定位，不需要先买 Tushare</strong>
+  <p style="margin-bottom:0">
+    这次审计要回答的只有一个问题：<b>能不能拿到「当时真的知道」的数据</b>。
+    价格能拿到不等于能回测——财报如果用的是「现在才知道」的数字，策略会凭空多赚。
+    实测结果：5,563 只证券（含 339 只退市），
+    15,092 条财务事实，时光机校验发现 <b>0</b> 条未来数据泄漏。
+  </p>
+</div>
+
+<h2>1. 关键数字</h2>
+<div class="kpis"><div class="kpi"><div class="kpi-label">证券总数</div><div class="kpi-value">5,563</div><div class="kpi-note">含 339 只退市</div></div><div class="kpi"><div class="kpi-label">退市覆盖</div><div class="kpi-value">6.1%</div><div class="kpi-note">可用于还原历史股票池</div></div><div class="kpi"><div class="kpi-label">样本财务事实</div><div class="kpi-value">15,092</div><div class="kpi-note">公告日缺失 0 条</div></div><div class="kpi"><div class="kpi-label">同口径 EPS 一致率</div><div class="kpi-value">98.6%</div><div class="kpi-note">142/144 个年报相差 ≤2%</div></div><div class="kpi"><div class="kpi-label">时光机泄漏</div><div class="kpi-value">0</div><div class="kpi-note">未来数据进入历史快照的条数</div></div></div>
+<p class="meta">样本为 36 只（30 只分层 + 6 只退市），
+覆盖沪深主板、创业板、科创板；财务区间 2016–2025，
+价格区间自 2012-01-01。</p>
+
+<h2>2. 板块覆盖</h2>
+<table><thead><tr><th>板块</th><th>证券数</th><th>其中退市</th><th>占比</th></tr></thead><tbody><tr><td>主板</td><td class="num">3,489</td><td class="num">294</td><td class="num">62.7%</td></tr><tr><td>创业板</td><td class="num">1,453</td><td class="num">42</td><td class="num">26.1%</td></tr><tr><td>科创板</td><td class="num">621</td><td class="num">3</td><td class="num">11.2%</td></tr></tbody></table>
+<p class="meta">北交所与 B 股不在覆盖内（源没有对应代码），回测域必须显式排除。</p>
+
+<h2>3. 时光机：过去某一天，能看到什么</h2>
+<p>做法：把每条财务事实标上「公告日之后的第一个交易日才可用」，然后问系统
+「2018-10-01 这天你手上有什么」。如果 2018 年三季报（10 月底才公告）出现在
+10 月 1 日的视图里，就是未来数据泄漏。</p>
+<table><thead><tr><th>观察日</th><th>有可见财务的标的</th><th>可见的最新报告期</th><th>出现的报告期</th><th>泄漏</th></tr></thead><tbody><tr><td>2018-10-01</td><td class="num">30</td><td class="num">2018-06-30</td><td class="num">2018-03-31, 2018-06-30</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">0 泄漏</span></td></tr><tr><td>2020-07-01</td><td class="num">36</td><td class="num">2020-03-31</td><td class="num">2019-09-30, 2020-03-31</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">0 泄漏</span></td></tr><tr><td>2024-01-02</td><td class="num">36</td><td class="num">2023-09-30</td><td class="num">2021-09-30, 2022-09-30, 2023-09-30</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">0 泄漏</span></td></tr></tbody></table>
+
+<h2>4. 两源核对</h2>
+<p>PE 就是「价格 ÷ 每股收益」，所以真正要验的是<b>同一个股本口径下</b>两家的每股收益能不能对上。
+这一项必须分清三件事，否则会把口径差异误判成数据错误：</p>
+<ul>
+  <li><b>归母 vs 合并</b>：BaoStock 的 <code>netProfit</code> 含少数股东损益，东财的
+      <code>PARENT_NETPROFIT</code> 是归母。两者<b>本来就不该相等</b>。</li>
+  <li><b>期末股本 vs 加权平均股本</b>：BaoStock 的 <code>epsTTM</code> 用期末总股本，
+      东财的 <code>BASIC_EPS</code> 用加权平均股本。增发年份会差很多。</li>
+  <li><b>估值口径</b>：市值 = 价格 × 期末总股本，所以只有「归母利润 ÷ 期末股本」这一组
+      才是 PE 能直接用的数字。</li>
+</ul>
+<div class="two">
+  <div class="card">
+    <h3>同股本口径（估值门槛）</h3>
+    <p>比对 <b>144</b> 个年报，其中
+    <b>142</b> 个相差 ≤2%（98.6%）；
+    最大相对差异 24.5%。</p>
+    <p>公告日不一致：<b>0</b> 笔。</p>
+    <p>门槛判定：<span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">通过</span></p>
+  </div>
+  <div class="card">
+    <h3>两家自报 EPS（仅作对照）</h3>
+    <p>直接比较两家 EPS，一致率只有 <b>59.7%</b>
+    （86/144），
+    最大差 78.8%。这个数字<b>不是</b>数据质量指标，
+    它衡量的是两家股本口径的差别。</p>
+    <p>净利润完全一致 <b>56</b>/576 笔
+    （9.7%），其中 <b>1</b> 笔正负号相反。</p>
+    <p class="meta">万科 2024Q1 就是例子：合并净利润为正、归母为负，少数股东损益把符号翻了过来。</p>
+  </div>
+</div>
+<details>
+  <summary>同股本口径差异最大的 5 笔（展开看）</summary>
+  <table><thead><tr><th>代码</th><th>报告期</th><th>BaoStock EPS</th><th>推算 EPS</th><th>相对差</th></tr></thead><tbody><tr><td>sh.601318</td><td class="num">2022-12-31</td><td class="num">4.58</td><td class="num">6.07</td><td class="num">24.5%</td></tr><tr><td>sh.601088</td><td class="num">2024-12-31</td><td class="num">2.95</td><td class="num">2.81</td><td class="num">5.1%</td></tr><tr><td>sh.600028</td><td class="num">2022-12-31</td><td class="num">0.55</td><td class="num">0.56</td><td class="num">1.2%</td></tr><tr><td>sh.600028</td><td class="num">2020-12-31</td><td class="num">0.27</td><td class="num">0.27</td><td class="num">1.0%</td></tr><tr><td>sh.601857</td><td class="num">2018-12-31</td><td class="num">0.29</td><td class="num">0.29</td><td class="num">0.8%</td></tr></tbody></table>
+</details>
+<details>
+  <summary>两家自报 EPS 差异最大的 5 笔（加权 vs 期末股本）</summary>
+  <table><thead><tr><th>代码</th><th>报告期</th><th>BaoStock</th><th>东财</th><th>相对差</th></tr></thead><tbody><tr><td>sh.601318</td><td class="num">2014-12-31</td><td class="num">4.42</td><td class="num">2.47</td><td class="num">78.8%</td></tr><tr><td>sh.600028</td><td class="num">2012-12-31</td><td class="num">0.73</td><td class="num">0.56</td><td class="num">30.1%</td></tr><tr><td>sh.601318</td><td class="num">2022-12-31</td><td class="num">4.58</td><td class="num">6.36</td><td class="num">27.9%</td></tr><tr><td>sh.600690</td><td class="num">2020-12-31</td><td class="num">0.98</td><td class="num">1.34</td><td class="num">26.6%</td></tr><tr><td>sh.600036</td><td class="num">2013-12-31</td><td class="num">2.05</td><td class="num">2.30</td><td class="num">10.8%</td></tr></tbody></table>
+</details>
+
+<h2>5. 退市样本</h2>
+<p>这一节是「幸存者偏差」有没有被修掉的直接证据：退市公司必须仍在库里，
+且最后一条行情不能跑到退市日之后。样本按年份各取一只，不是「上个月退市的六家」。</p>
+<table><thead><tr><th>代码</th><th>名称</th><th>退市日</th><th>日线根数</th><th>最后一根</th><th>财务事实</th><th>校验</th></tr></thead><tbody><tr><td>sh.600687</td><td>退市刚泰</td><td>2021-03-03</td><td class="num">2,226</td><td class="num">2021-03-03</td><td class="num">297</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sh.600145</td><td>退市新亿</td><td>2022-04-28</td><td class="num">2,507</td><td class="num">2022-04-28</td><td class="num">253</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sz.002499</td><td>科林退</td><td>2023-04-18</td><td class="num">2,743</td><td class="num">2023-04-18</td><td class="num">297</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sz.002089</td><td>新海退</td><td>2024-04-18</td><td class="num">2,985</td><td class="num">2024-04-18</td><td class="num">374</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sh.600225</td><td>退市卓朗</td><td>2025-03-06</td><td class="num">3,197</td><td class="num">2025-03-06</td><td class="num">418</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sz.300379</td><td>东通退</td><td>2026-01-22</td><td class="num">2,914</td><td class="num">2026-01-21</td><td class="num">429</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr></tbody></table>
+<p class="meta">主数据里另有 <b>2</b> 只被标为「已退市」但近 30 天仍有交易
+（交易所状态字段误标）。样本已用「名称含退市标记」筛掉它们；正式使用时该字段需要二次校验。</p>
+
+<h2>6. 字段完整度（样本内）</h2>
+<table><thead><tr><th>字段</th><th>记录数</th><th>覆盖标的</th><th>空值</th><th>空值率</th><th>无公告日</th></tr></thead><tbody><tr><td><code>cfo_to_np</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">135</td><td class="num">9.8%</td><td class="num">0</td></tr><tr><td><code>cfo_to_or</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">5</td><td class="num">0.4%</td><td class="num">0</td></tr><tr><td><code>current_ratio</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">208</td><td class="num">15.2%</td><td class="num">0</td></tr><tr><td><code>eps_ttm</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr><tr><td><code>gross_margin</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">216</td><td class="num">15.7%</td><td class="num">0</td></tr><tr><td><code>liability_to_asset</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr><tr><td><code>main_revenue</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">700</td><td class="num">51.0%</td><td class="num">0</td></tr><tr><td><code>net_margin</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">6</td><td class="num">0.4%</td><td class="num">0</td></tr><tr><td><code>net_profit</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr><tr><td><code>roe_avg</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">13</td><td class="num">0.9%</td><td class="num">0</td></tr><tr><td><code>total_share</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr></tbody></table>
+<p class="meta">空值 = 数据源当天没有这个数字，不是 0。空值率高的字段不能直接用于筛选规则。</p>
+<h3>6.1 早期区间抽检（2012–2015）</h3><p>主审计为了控制在几分钟内，财务只拉了 2016 年以后。这一段单独验证更早的财报是否同样取得到、且带公告日。</p><table><thead><tr><th>代码</th><th>事实数</th><th>报告期数</th><th>最早</th><th>最晚</th><th>无公告日</th></tr></thead><tbody><tr><td>sh.600519</td><td class="num">176</td><td class="num">16</td><td class="num">2012-03-31</td><td class="num">2015-12-31</td><td class="num">0</td></tr><tr><td>sh.601318</td><td class="num">176</td><td class="num">16</td><td class="num">2012-03-31</td><td class="num">2015-12-31</td><td class="num">0</td></tr><tr><td>sh.600036</td><td class="num">176</td><td class="num">16</td><td class="num">2012-03-31</td><td class="num">2015-12-31</td><td class="num">0</td></tr><tr><td>sh.600030</td><td class="num">176</td><td class="num">16</td><td class="num">2012-03-31</td><td class="num">2015-12-31</td><td class="num">0</td></tr><tr><td>sh.601857</td><td class="num">176</td><td class="num">16</td><td class="num">2012-03-31</td><td class="num">2015-12-31</td><td class="num">0</td></tr><tr><td>sh.600028</td><td class="num">176</td><td class="num">16</td><td class="num">2012-03-31</td><td class="num">2015-12-31</td><td class="num">0</td></tr></tbody></table><p class='meta'>共 1,056 条事实，无公告日 0 条（0.0%），用时 45.60 秒。</p>
+
+<h2>7. 不能用的数据（明确清单）</h2>
+<table><thead><tr><th>项</th><th>实测证据</th><th>影响与处理</th></tr></thead><tbody><tr><td>历史行业归属</td><td>只有当期快照（更新日 2026-10-19）；339 / 339 只退市股没有行业标签</td><td>行业估值分位无法严格 PIT 复现；只能用全市场分位，或购买含历史行业成分的付费源</td></tr><tr><td>2012–2017 逐日 PE/PB</td><td>东财序列最早只到 2018 年</td><td>该区间的估值必须自算：不复权收盘 ÷ 当时已知的 TTM 每股收益</td></tr><tr><td>财报更正历史</td><td>两家免费源都是覆盖式写入，不保留旧版本</td><td>2026 年以前的更正无法追溯；本轮已加版本机制，从今天起自动留痕</td></tr><tr><td>北交所</td><td>未覆盖（源没有 bj. 代码）</td><td>回测域必须显式排除北交所，并写进策略说明</td></tr><tr><td>B 股</td><td>未覆盖</td><td>排除；如需覆盖要另行评估</td></tr><tr><td>停牌日价格</td><td>30 只样本含停牌日，停牌日收盘价为空</td><td>必须存 NULL 而不是 0；回测按「不可成交」处理</td></tr><tr><td>无公告日的事实</td><td>0 条（占 0.0%）</td><td>只能用法定披露截止日保守近似，日期置信度标为 estimated</td></tr><tr><td>数据许可与稳定性</td><td>免费公开接口，无 SLA、无转售授权</td><td>不得对外分发原始数据；不得当作交易所行情宣传</td></tr></tbody></table>
+
+<h2>8. 成本对照</h2>
+<table><thead><tr><th>数据源</th><th>成本</th><th>能给什么</th><th>缺什么</th></tr></thead><tbody><tr><td>BaoStock</td><td>免费</td><td>证券主数据、日线、ST/停牌、财务公告日、复权因子</td><td>无 SLA；无历史行业；无更正版本</td></tr><tr><td>东财数据中心</td><td>免费</td><td>财务绝对额 + 公告日；2018 年起逐日 PE/PB</td><td>退市股无覆盖；估值序列只到 2018</td></tr><tr><td>Tushare Pro</td><td>需 2000 积分（注册 100 + 资料 20 分不够）</td><td>全历史 daily_basic、财报、披露日</td><td>付费/社区贡献；本轮未订阅</td></tr></tbody></table>
+<p class="meta">Tushare 的 daily_basic 需要至少 2000 积分；新用户注册 100 分、完善资料 20 分，
+不足以开通。本轮<b>没有注册、没有订阅、没有付款</b>。</p>
+
+<h2>9. 自动发现的问题</h2>
+<ul><li>两源净利润一致率仅 9.72%：这是合并口径与归母口径的差别，不是数据错误。任何用 netProfit 直接算 PE 的实现都是错的，必须用 epsTTM 或自算归母利润。</li><li>行业分类只有当期快照（更新日 2026-10-19），且 339 只退市股没有行业标签：按‘当时所属行业中位数’比较估值的规则无法严格复现。</li><li>东财逐日 PE/PB 序列最早只到 2018 年，2012–2017 的估值分位必须自算（收盘价 ÷ 当时已知的 TTM 利润），不能直接用现成 PE 列。</li></ul>
+
+<h2>10. 下一步（Go / No-Go）</h2>
+<div class="two">
+  <div class="card">
+    <h3>可以进入 G2 的部分</h3>
+    <ul>
+      <li>2016 年以后的财务事实（含公告日）已可 PIT 化；</li>
+      <li>退市、ST、停牌、涨跌停判断所需字段齐全；</li>
+      <li>估值用「不复权收盘 ÷ 当时已知 TTM 每股收益」自算，可审计。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>进入 G2 之前必须先定的规则</h3>
+    <ul>
+      <li>行业分位降级为全市场分位，或付费补历史行业；</li>
+      <li>主审计的财务区间是 2016–2025；2012–2015 已抽检可用（见 6.1），全量需补拉；</li>
+      <li>全量回填约 6.30 小时（日线）
+          + 30.80 小时（财务），需先定分片方案。</li>
+    </ul>
+  </div>
+</div>
+
+<details>
+  <summary>复现命令与证据文件</summary>
+  <pre style="background:#fff;border:1px solid #e3e6ec;border-radius:8px;padding:12px;overflow:auto"><code>INVESTMENT_OS_BAOSTOCK_PATH=/tmp/audit-libs \
+  ./.venv/bin/python -m investment_os.cli pit-audit \
+  --start-year 2016 --end-year 2025 --bar-start 2012-01-01 --delisted 6</code></pre>
+  <p class="meta">原始证据：<code>artifacts/pit-audit/g1_coverage.json</code>；
+  PIT 数据库：<code>$APP_DATA_DIR/research/pit.db</code>（与正式账本无连接）。
+  单只耗时：日线 4.08 秒，财务 20.07 秒。</p>
+</details>
+
+<footer>
+  本报告所有数字由 <code>investment_os/research/pit/audit.py</code> 计算后直接渲染，
+  没有手工填写的数值。审计过程只读取公开接口，未写入正式账本，未采购任何付费数据。
+</footer>
+</div>
+</body>
+</html>

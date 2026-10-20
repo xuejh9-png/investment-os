@@ -181,3 +181,42 @@ def test_two_periods_pick_the_newest_available(store):
     assert store.facts_as_of("sh.600519", "2018-09-01")["net_profit"]["period_end"] == "2018-06-30"
     assert store.facts_as_of("sh.600519", "2018-11-01")["net_profit"]["period_end"] == "2018-09-30"
     assert store.facts_as_of("sh.600519", "2018-11-01")["net_profit"]["value"] == 90.0
+
+
+def test_injected_future_announcement_never_leaks(store):
+    """The adversarial case: a 2020 report that was only published in 2022.
+
+    A leaky dataset shows it in a 2020 snapshot and the backtest earns money it could not
+    have earned. The store must keep it invisible until the 2022 announcement.
+    """
+    late = fact(period_end="2020-12-31", value=999.0, announced_at="2022-04-30")
+    store.upsert_facts("sh.600519", [late], calendar=CALENDAR,
+                       source="test", observed_at="2026-10-20T00:00:00", batch="b1")
+    assert store.facts_as_of("sh.600519", "2020-07-01") == {}
+    assert store.facts_as_of("sh.600519", "2021-01-01") == {}
+    assert store.facts_as_of("sh.600519", "2022-04-29") == {}
+    assert store.facts_as_of("sh.600519", "2022-05-05")["net_profit"]["value"] == 999.0
+
+
+def test_time_machine_detector_catches_a_planted_leak(tmp_path):
+    """If a future report were forced into a past snapshot, the audit must say so.
+
+    The store cannot create that state through its own API, so the row is written with raw
+    SQL: this tests the *detector*, which is the only thing standing between a bad loader
+    and a confident-looking backtest.
+    """
+    from investment_os.research.pit.audit import _time_machine
+
+    db = tmp_path / "pit.db"
+    pit = PitStore(db)
+    with pit.connect() as con:
+        con.execute(
+            """INSERT INTO pit_facts
+                 (symbol,period_end,field,value,unit,announced_at,available_from,
+                  date_confidence,version,superseded_by,observed_at,source,batch)
+               VALUES('sh.600519','2020-12-31','net_profit',1.0,'元','2022-04-30',
+                      '2020-07-01','exact',1,NULL,'2026-10-20','test','b1')"""
+        )
+    report = _time_machine(pit, ["sh.600519"])
+    hits = sum(v["leak_count"] for v in report.values())
+    assert hits >= 1, "the detector must flag a fact available before its announcement"

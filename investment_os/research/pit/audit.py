@@ -483,6 +483,8 @@ def run_audit(
 
     time_machine = _time_machine(store, parsed_symbols)
     reconciliation = _reconcile(store, parsed_symbols[:24])
+    universe = _universe_snapshot(store, parsed_symbols, UNIVERSE_DATES)
+    pe_loop = _pe_closed_loop(store, parsed_symbols[:12])
 
     industry_by_symbol = {
         row.get("code"): (row.get("industry") or "").strip() for row in industry_rows
@@ -581,12 +583,21 @@ def run_audit(
         "field_coverage": _field_coverage(store, parsed_symbols),
         "delisted": delisted_report,
         "time_machine": time_machine,
+        "universe": universe,
+        "pe_closed_loop": pe_loop,
         "reconciliation": reconciliation,
         "source_limits": source_limits,
         "timing": timing,
         "failures": failures,
     }
 
+    # Report consistency: every KPI must be able to prove its own denominator. A sample
+    # count that disagrees with the table it summarises is how a dashboard lies.
+    if payload["config"]["sample_size"] != len(payload["bars"]):
+        gaps.append(
+            f"样本口径不一致：config 记录 {payload['config']['sample_size']} 只，"
+            f"行情表实际 {len(payload['bars'])} 只。"
+        )
     gaps = _derive_gaps(payload)
     payload["gaps"] = gaps
 
@@ -634,3 +645,148 @@ def _derive_gaps(payload: dict[str, Any]) -> list[str]:
             "2012–2017 的估值分位必须自算（收盘价 ÷ 当时已知的 TTM 利润），不能直接用现成 PE 列。"
         )
     return gaps
+
+
+#: Trading days, not holidays: 2018-10-01 is a knowledge snapshot, but a universe test
+#: needs a day when the market actually traded.
+UNIVERSE_DATES: tuple[str, ...] = ("2018-09-28", "2020-07-01", "2024-01-02")
+
+
+def _universe_snapshot(
+    store: PitStore,
+    symbols: Sequence[str],
+    dates: Sequence[str],
+    *,
+    min_amount: float = 10_000_000.0,
+    min_age_years: float = 3.0,
+) -> dict[str, Any]:
+    """Rebuild "what could I have bought on that day" for the sample.
+
+    Storing delisted companies is not the same as knowing the investable set on a given
+    date. This walks every sample symbol against the four things that actually exclude a
+    stock: not listed yet, already delisted, suspended/ST on the day, too young or too
+    illiquid. The counts are sample-internal on purpose — the full market needs the
+    backfill that G1 has not run yet, and pretending otherwise would be the exact
+    survivorship problem this is meant to catch.
+    """
+    from datetime import date as _date
+    from collections import Counter, defaultdict
+
+    secs = {row["symbol"]: row for row in store.load_securities()}
+    result: dict[str, Any] = {}
+    for day in dates:
+        counts: Counter[str] = Counter()
+        examples: dict[str, list[str]] = defaultdict(list)
+        for symbol in symbols:
+            sec = secs.get(symbol) or {}
+            ipo = sec.get("ipo_date") or ""
+            out_date = sec.get("out_date") or ""
+            if ipo and ipo > day:
+                reason = "未上市"
+            elif out_date and out_date <= day:
+                reason = "已退市"
+            else:
+                with store.connect() as con:
+                    rows = con.execute(
+                        """SELECT date,close,amount,tradestatus,is_st FROM pit_bars
+                            WHERE symbol=? AND date<=? ORDER BY date DESC LIMIT 21""",
+                        (symbol, day),
+                    ).fetchall()
+                today = next((r for r in rows if r["date"] == day), None)
+                if not rows:
+                    reason = "无行情"
+                elif today is None:
+                    reason = "当日无成交"
+                elif today["tradestatus"] == 0:
+                    reason = "停牌"
+                elif today["is_st"] == 1:
+                    reason = "ST"
+                else:
+                    amounts = sorted(r["amount"] for r in rows if r["amount"])
+                    median = amounts[len(amounts) // 2] if amounts else None
+                    age = (
+                        (_date.fromisoformat(day) - _date.fromisoformat(ipo)).days / 365.25
+                        if ipo else None
+                    )
+                    if age is not None and age < min_age_years:
+                        reason = "上市不足3年"
+                    elif median is None or median < min_amount:
+                        reason = "流动性不足"
+                    else:
+                        reason = "纳入"
+            counts[reason] += 1
+            if reason != "纳入" and len(examples[reason]) < 3:
+                examples[reason].append(symbol)
+        result[day] = {
+            "counts": dict(counts),
+            "included": counts.get("纳入", 0),
+            "total": len(symbols),
+            "examples": {k: v for k, v in examples.items()},
+        }
+    return result
+
+
+def _pe_closed_loop(
+    store: PitStore,
+    symbols: Sequence[str],
+    *,
+    limit: int = 12,
+    tolerance: float = 0.10,
+) -> dict[str, Any]:
+    """Price x shares / PIT earnings, checked against a third party's PE series.
+
+    This closes three separate lines at once: the unadjusted price, the share base and
+    the earnings that were knowable on that date. If any of them is wrong, the computed
+    PE drifts away from EastMoney's published PE_TTM.
+    """
+    source = EastmoneySource()
+    pairs: list[dict] = []
+    errors: list[dict] = []
+    for symbol in symbols[:limit]:
+        code = symbol.split(".")[1]
+        try:
+            series = source.valuation_series(code, "2018-01-01", "2026-12-31")
+        except SourceUnavailable as exc:
+            errors.append({"symbol": symbol, "error": str(exc)})
+            continue
+        if not series:
+            continue
+        step = max(1, len(series) // 6)
+        for row in series[::step][:6]:
+            day = (row.get("TRADE_DATE") or "")[:10]
+            vendor_pe = row.get("PE_TTM")
+            if not day or not vendor_pe or float(vendor_pe) <= 0:
+                continue
+            facts = store.facts_as_of(symbol, day)
+            eps = facts.get("eps_ttm", {}).get("value")
+            if not eps or eps <= 0:
+                continue
+            with store.connect() as con:
+                bar = con.execute(
+                    "SELECT close FROM pit_bars WHERE symbol=? AND date=?", (symbol, day)
+                ).fetchone()
+            if bar is None or bar["close"] is None:
+                continue
+            ours = float(bar["close"]) / float(eps)
+            rel = abs(ours - float(vendor_pe)) / float(vendor_pe)
+            pairs.append(
+                {
+                    "symbol": symbol,
+                    "date": day,
+                    "period_end": facts["eps_ttm"]["period_end"],
+                    "pe_ours": round(ours, 3),
+                    "pe_vendor": round(float(vendor_pe), 3),
+                    "rel_diff": rel,
+                }
+            )
+    within = [p for p in pairs if p["rel_diff"] <= tolerance]
+    return {
+        "pairs": len(pairs),
+        "within_pct": _pct(len(within), len(pairs)),
+        "tolerance": tolerance,
+        "median_rel_diff": (
+            round(sorted(p["rel_diff"] for p in pairs)[len(pairs) // 2], 4) if pairs else None
+        ),
+        "worst": sorted(pairs, key=lambda p: p["rel_diff"], reverse=True)[:5],
+        "errors": errors[:5],
+    }

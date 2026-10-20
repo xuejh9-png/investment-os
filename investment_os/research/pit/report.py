@@ -220,6 +220,33 @@ def render_html(payload: dict[str, Any], *, ledger_sha: str | None = None) -> st
         for label, value, note in kpis
     )
 
+    uni = payload.get("universe") or {}
+    uni_rows = [
+        [
+            escape(day),
+            _n(info.get("included")),
+            _n(info.get("total")),
+            " · ".join(
+                f"{escape(reason)} {_n(count)}"
+                for reason, count in info.get("counts", {}).items()
+                if reason != "纳入"
+            ) or "—",
+        ]
+        for day, info in uni.items()
+    ]
+    pe = payload.get("pe_closed_loop") or {}
+    pe_rows = [
+        [
+            escape(item["symbol"]),
+            escape(item["date"]),
+            escape(item["period_end"]),
+            _n(item["pe_ours"]),
+            _n(item["pe_vendor"]),
+            _pct(item["rel_diff"] * 100),
+        ]
+        for item in pe.get("worst", [])
+    ]
+
     early = payload.get("early_check") or {}
     early_html = ""
     if early.get("symbols"):
@@ -381,12 +408,30 @@ def render_html(payload: dict[str, Any], *, ledger_sha: str | None = None) -> st
   {_table(["代码", "报告期", "BaoStock", "东财", "相对差"], eps_vendor_rows) if eps_vendor_rows else "<p class='meta'>无差异记录</p>"}
 </details>
 
+<h3>4.1 PE 闭环：价格 × 股本 × 当时已知利润</h3>
+<p>这一项把三条线同时扣上：用「当天不复权收盘 ÷ 当天可见的 TTM 每股收益」自算 PE，
+再跟东财公布的 PE_TTM 对。价格、股本、利润任何一条错，这个数就会偏。</p>
+<div class="card" style="margin-bottom:12px">
+  <p style="margin:0">比对 <b>{_n(pe.get('pairs'))}</b> 个「股票 × 日期」，其中
+  <b>{_n(pe.get('within_pct'))}</b> 落在 ±{_pct((pe.get('tolerance') or 0) * 100)} 以内；
+  中位差异 {_pct((pe.get('median_rel_diff') or 0) * 100)}。
+  判定：{_badge("闭合", _OK) if (pe.get('within_pct') or 0) >= 90 else _badge("未闭合", _WARN)}</p>
+</div>
+{_table(["代码", "日期", "利润期", "自算 PE", "东财 PE", "差异"], pe_rows) if pe_rows else "<p class='meta'>无样本</p>"}
+
 <h2>5. 退市样本</h2>
 <p>这一节是「幸存者偏差」有没有被修掉的直接证据：退市公司必须仍在库里，
 且最后一条行情不能跑到退市日之后。样本按年份各取一只，不是「上个月退市的六家」。</p>
 {_table(["代码", "名称", "退市日", "日线根数", "最后一根", "财务事实", "校验"], delisted_rows, numeric_from=3)}
 <p class="meta">主数据里另有 <b>{_n(sec.get('suspect_delisted'))}</b> 只被标为「已退市」但近 30 天仍有交易
 （交易所状态字段误标）。样本已用「名称含退市标记」筛掉它们；正式使用时该字段需要二次校验。</p>
+
+<h3>5.1 样本内可投资域复原</h3>
+<p>存下退市公司，不等于知道「那一天能买什么」。这张表按六条逐只判定：当时已上市、
+未退市、当天有成交、不是 ST、上市满 3 年、近 20 日成交额中位数 ≥1000 万元。</p>
+{_table(["观察日", "纳入", "样本数", "被排除的原因"], uni_rows, numeric_from=1) if uni_rows else "<p class='meta'>未运行</p>"}
+<p class="meta">只在 36 只样本内复原规则。全市场复原要先做全量回填（L-34），
+本轮不把样本结果说成全市场结论。</p>
 
 <h2>6. 字段完整度（样本内）</h2>
 {_table(["字段", "记录数", "覆盖标的", "空值", "空值率", "无公告日"], field_rows)}

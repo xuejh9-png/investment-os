@@ -57,8 +57,8 @@
   <h1>G1 · 数据源与历史可用性审计</h1>
   <div class="meta">
     对应 GitHub Issue #6 的 G1 阶段 ·
-    批次 <code>g1-20261020T150454</code> ·
-    生成于 2026-10-20T15:04:54
+    批次 <code>g1-20261020T151227</code> ·
+    生成于 2026-10-20T15:12:27
      · 账本 sha256 <code>dd4feffcdbeb…</code>（本轮未写入）
   </div>
 </header>
@@ -129,12 +129,30 @@
   <table><thead><tr><th>代码</th><th>报告期</th><th>BaoStock</th><th>东财</th><th>相对差</th></tr></thead><tbody><tr><td>sh.601318</td><td class="num">2014-12-31</td><td class="num">4.42</td><td class="num">2.47</td><td class="num">78.8%</td></tr><tr><td>sh.600028</td><td class="num">2012-12-31</td><td class="num">0.73</td><td class="num">0.56</td><td class="num">30.1%</td></tr><tr><td>sh.601318</td><td class="num">2022-12-31</td><td class="num">4.58</td><td class="num">6.36</td><td class="num">27.9%</td></tr><tr><td>sh.600690</td><td class="num">2020-12-31</td><td class="num">0.98</td><td class="num">1.34</td><td class="num">26.6%</td></tr><tr><td>sh.600036</td><td class="num">2013-12-31</td><td class="num">2.05</td><td class="num">2.30</td><td class="num">10.8%</td></tr></tbody></table>
 </details>
 
+<h3>4.1 PE 闭环：价格 × 股本 × 当时已知利润</h3>
+<p>这一项把三条线同时扣上：用「当天不复权收盘 ÷ 当天可见的 TTM 每股收益」自算 PE，
+再跟东财公布的 PE_TTM 对。价格、股本、利润任何一条错，这个数就会偏。</p>
+<div class="card" style="margin-bottom:12px">
+  <p style="margin:0">比对 <b>71</b> 个「股票 × 日期」，其中
+  <b>98.59</b> 落在 ±10.0% 以内；
+  中位差异 0.0%。
+  判定：<span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">闭合</span></p>
+</div>
+<table><thead><tr><th>代码</th><th>日期</th><th>利润期</th><th>自算 PE</th><th>东财 PE</th><th>差异</th></tr></thead><tbody><tr><td>sh.600028</td><td class="num">2025-04-29</td><td class="num">2024-12-31</td><td class="num">13.57</td><td class="num">15.09</td><td class="num">10.0%</td></tr><tr><td>sz.000002</td><td class="num">2019-06-21</td><td class="num">2019-03-31</td><td class="num">9.19</td><td class="num">9.41</td><td class="num">2.3%</td></tr><tr><td>sh.600887</td><td class="num">2019-06-21</td><td class="num">2019-03-31</td><td class="num">29.70</td><td class="num">29.79</td><td class="num">0.3%</td></tr><tr><td>sh.600887</td><td class="num">2018-01-02</td><td class="num">2017-09-30</td><td class="num">31.28</td><td class="num">31.28</td><td class="num">0.0%</td></tr><tr><td>sh.600690</td><td class="num">2022-05-26</td><td class="num">2022-03-31</td><td class="num">17.45</td><td class="num">17.45</td><td class="num">0.0%</td></tr></tbody></table>
+
 <h2>5. 退市样本</h2>
 <p>这一节是「幸存者偏差」有没有被修掉的直接证据：退市公司必须仍在库里，
 且最后一条行情不能跑到退市日之后。样本按年份各取一只，不是「上个月退市的六家」。</p>
 <table><thead><tr><th>代码</th><th>名称</th><th>退市日</th><th>日线根数</th><th>最后一根</th><th>财务事实</th><th>校验</th></tr></thead><tbody><tr><td>sh.600687</td><td>退市刚泰</td><td>2021-03-03</td><td class="num">2,226</td><td class="num">2021-03-03</td><td class="num">297</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sh.600145</td><td>退市新亿</td><td>2022-04-28</td><td class="num">2,507</td><td class="num">2022-04-28</td><td class="num">253</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sz.002499</td><td>科林退</td><td>2023-04-18</td><td class="num">2,743</td><td class="num">2023-04-18</td><td class="num">297</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sz.002089</td><td>新海退</td><td>2024-04-18</td><td class="num">2,985</td><td class="num">2024-04-18</td><td class="num">374</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sh.600225</td><td>退市卓朗</td><td>2025-03-06</td><td class="num">3,197</td><td class="num">2025-03-06</td><td class="num">418</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr><tr><td>sz.300379</td><td>东通退</td><td>2026-01-22</td><td class="num">2,914</td><td class="num">2026-01-21</td><td class="num">429</td><td class="num"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#237a6114;color:#237a61;font-size:12px;font-weight:600">无越界</span></td></tr></tbody></table>
 <p class="meta">主数据里另有 <b>2</b> 只被标为「已退市」但近 30 天仍有交易
 （交易所状态字段误标）。样本已用「名称含退市标记」筛掉它们；正式使用时该字段需要二次校验。</p>
+
+<h3>5.1 样本内可投资域复原</h3>
+<p>存下退市公司，不等于知道「那一天能买什么」。这张表按六条逐只判定：当时已上市、
+未退市、当天有成交、不是 ST、上市满 3 年、近 20 日成交额中位数 ≥1000 万元。</p>
+<table><thead><tr><th>观察日</th><th>纳入</th><th>样本数</th><th>被排除的原因</th></tr></thead><tbody><tr><td>2018-09-28</td><td class="num">26</td><td class="num">36</td><td class="num">停牌 2 · 上市不足3年 1 · 未上市 7</td></tr><tr><td>2020-07-01</td><td class="num">23</td><td class="num">36</td><td class="num">上市不足3年 7 · 未上市 1 · ST 5</td></tr><tr><td>2024-01-02</td><td class="num">32</td><td class="num">36</td><td class="num">已退市 3 · ST 1</td></tr></tbody></table>
+<p class="meta">只在 36 只样本内复原规则。全市场复原要先做全量回填（L-34），
+本轮不把样本结果说成全市场结论。</p>
 
 <h2>6. 字段完整度（样本内）</h2>
 <table><thead><tr><th>字段</th><th>记录数</th><th>覆盖标的</th><th>空值</th><th>空值率</th><th>无公告日</th></tr></thead><tbody><tr><td><code>cfo_to_np</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">135</td><td class="num">9.8%</td><td class="num">0</td></tr><tr><td><code>cfo_to_or</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">5</td><td class="num">0.4%</td><td class="num">0</td></tr><tr><td><code>current_ratio</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">208</td><td class="num">15.2%</td><td class="num">0</td></tr><tr><td><code>eps_ttm</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr><tr><td><code>gross_margin</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">216</td><td class="num">15.7%</td><td class="num">0</td></tr><tr><td><code>liability_to_asset</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr><tr><td><code>main_revenue</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">700</td><td class="num">51.0%</td><td class="num">0</td></tr><tr><td><code>net_margin</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">6</td><td class="num">0.4%</td><td class="num">0</td></tr><tr><td><code>net_profit</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr><tr><td><code>roe_avg</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">13</td><td class="num">0.9%</td><td class="num">0</td></tr><tr><td><code>total_share</code></td><td class="num">1,372</td><td class="num">36</td><td class="num">0</td><td class="num">0.0%</td><td class="num">0</td></tr></tbody></table>

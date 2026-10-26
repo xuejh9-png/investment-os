@@ -5,6 +5,12 @@
 本文件是**项目总入口文档**：目标、架构、模块、运行方式、依赖、质量门、已知风险。
 开发约束见 [`AGENTS.md`](AGENTS.md)，当前任务见 [`CURRENT_TASK.md`](CURRENT_TASK.md)。
 
+> **桌面布局（2026-10-26）**：项目资料集中在 `~/Desktop/Investment OS 工作台/`，里面是
+> `源码/`（本仓库）、`备份/`（历史账本及旧软件备份）、`交接记录/` 和 `整理记录/`。
+> 桌面真实软件仍是 `Investment OS.app`。旧 `Investment OS`、`Investment OS 源码`、
+> `InvestmentOS_backups` 路径为隐藏兼容链接，供既有脚本使用；不要重建同名可见目录。
+> 正式账本仍在 Application Support，本次未搬迁；备份位于源码仓库之外。
+
 ---
 
 ## 1. 项目目标
@@ -104,7 +110,7 @@
 双击即开，只读——它不会改账本。
 
 `/Applications/Investment OS.app` 是指向桌面这份应用的**符号链接**，供 Launchpad/Spotlight
-使用；磁盘上仍然只有一份真实 `.app`。源码文件夹是 `~/Desktop/Investment OS 源码`；
+使用；磁盘上仍然只有一份真实 `.app`。源码文件夹是 `~/Desktop/Investment OS 工作台/源码`；
 旧路径 `~/Desktop/Investment OS` 是隐藏兼容链接，Finder 不显示。**不再有 `— 启动` 快捷方式。**
 
 但只读的软件没法记账，所以保留一条**不做成图标**的录入通道：
@@ -133,12 +139,12 @@
   `launcher/打开录入台.command`（或终端跑 `launcher/InvestmentOSLauncher`）。
   它会启动本地服务并自动打开浏览器（`http://127.0.0.1:8501`，只绑本机），用完 `Ctrl-C` 结束。
   这条通道**刻意不放桌面图标**，避免和软件本体混淆。
-- 项目外的 `InvestmentOS_backups` 是可回滚备份，**不要删**。
+- 工作台内、源码仓库外的 `备份/` 是可回滚备份，**不要删**；旧 `InvestmentOS_backups` 路径仍可访问。
 
 ### 5.1 录入通道（内部叫 Streamlit 版；开发时手动跑）
 
 ```bash
-cd "/Users/c0437/Desktop/Investment OS 源码"
+cd "$HOME/Desktop/Investment OS 工作台/源码"
 ./.venv/bin/python -m streamlit run app.py
 ```
 
@@ -303,8 +309,8 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 
 - **已安装**：`~/Desktop/Investment OS.app`（真实 `.app`，`ditto` 复制，签名与字节已校验一致）。
   `/Applications/Investment OS.app` 是指向它的符号链接，不再有 `Investment OS — 启动` 快捷方式。
-- **源码位置**：`~/Desktop/Investment OS 源码`（2026-10-19 从 `~/Desktop/Investment OS` 改名）。
-  旧路径 `~/Desktop/Investment OS` 是**隐藏兼容符号链接**，保证旧脚本/绝对路径仍可用；
+- **源码位置**：`~/Desktop/Investment OS 工作台/源码`（2026-10-26 统一归拢）。
+  旧路径 `~/Desktop/Investment OS` 与 `~/Desktop/Investment OS 源码` 是**隐藏兼容符号链接**，保证旧脚本/绝对路径仍可用；
   Finder 不显示它，不要删除。安装/更新脚本只认真实 `.app`，不会重建快捷方式。
 - **录入通道启动器**：[`launcher/InvestmentOSLauncher`](launcher/InvestmentOSLauncher)（zsh 脚本，唯一源）
   与同目录的 `打开录入台.command`（双击用）。

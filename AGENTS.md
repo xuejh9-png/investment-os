@@ -135,11 +135,15 @@ cd frontend && npm run test                                # 前端（Node 内�
     **不得用符号链接把另一个路径指向同一份库** —— SQLite 的 `-wal`/`-shm` 按传入的路径字符串命名，
     两个不同路径打开同一个库会产生两个 WAL 文件，可能损坏数据。
     `.../com.investmentos.desktop-dev/` 是**开发端到端测试用的隔离库**，刻意独立，不要合并、也不要让它指向正式库。
-12. **不得删除或清理 `~/Desktop/InvestmentOS_backups/`**：那是可回滚备份。
+12. **不得删除或清理可回滚备份**：实际目录是 `~/Desktop/Investment OS 工作台/备份/`；
+    旧 `~/Desktop/InvestmentOS_backups/` 是隐藏兼容链接，仍供安装与回滚脚本访问。
 13. **只有一个真实软件**：`~/Desktop/Investment OS.app`（负责人 2026-10-19 明确要求
     “直接把软件放桌面”，不要带箭头的快捷方式）。
-    `~/Desktop/Investment OS 源码` 是源码仓库；`~/Desktop/Investment OS`
-    是指向源码的**隐藏兼容符号链接**（旧路径仍可用，不要在 Finder 里显示/删除）。
+    **桌面仅一个可见项目文件夹**：`~/Desktop/Investment OS 工作台/`，内含 `源码/`（唯一源码仓库）、
+    `备份/`、`交接记录/`、`整理记录/`。备份与交接材料位于源码仓库之外，不提交 Git。
+    旧 `~/Desktop/Investment OS 源码` 与 `~/Desktop/Investment OS` 均为指向源码的
+    **隐藏兼容符号链接**（保留给既有脚本与开发环境，不要在 Finder 里显示/删除）。
+    此布局依据负责人 2026-10-26「一个项目放一个文件夹」的指令更新；不得再散建桌面项目目录。
     `/Applications/Investment OS.app` 是指向桌面应用的符号链接，供 Launchpad/Spotlight。
     **不得**：复制第二份 `.app`；再建 `Investment OS — 启动` 快捷方式；
     把录入通道做成图标或 `.app`；新建根目录入口页。

@@ -15,6 +15,7 @@ import { formatDateTime, EM_DASH, UNKNOWN } from "../lib/format";
 import { Card, EmptyState, EvidenceLink, SectionHeader, Tag, LinkButton, ProvenanceChip } from "../components/ui";
 import { PageFrame } from "../components/PageFrame";
 import { EventCard } from "../components/EventCard";
+import { MispricingWorkbench } from "../components/MispricingWorkbench";
 import type { Route } from "../router";
 import type { ResearchState } from "../types";
 
@@ -32,6 +33,7 @@ const STATE_LABEL: Record<ResearchState, string> = {
 export function Research({ route, navigate }: { route: Route; navigate: (route: Route) => void }) {
   const { data, eventStates, setEventState } = useApp();
   const [stateFilter, setStateFilter] = useState<ResearchState | "all">("all");
+  const [lookupSymbol, setLookupSymbol] = useState("");
 
   const rows = useMemo(() => {
     return data.watchlist.filter((w) => (stateFilter === "all" ? true : w.research_state === stateFilter));
@@ -56,6 +58,7 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
             title="该标的还没有研究卡"
             hint={`当前状态：${STATE_LABEL[watch?.research_state ?? "undiscovered"]}。可以保留用户原始观点，不会自动编造三情景目标价。`}
           />
+          {watch?.asset_type !== "etf" ? <MispricingWorkbench key={route.symbol} symbol={route.symbol} /> : null}
           <div className="mt-4">
             <LinkButton onClick={() => navigate({ name: "research" })}>返回研究索引 →</LinkButton>
           </div>
@@ -90,6 +93,8 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
             返回研究索引
           </LinkButton>
         </div>
+
+        {dossier.asset_type !== "etf" ? <MispricingWorkbench key={dossier.symbol} symbol={dossier.symbol} /> : null}
 
         {/* ① one-line thesis, user's own words first */}
         <Card className="mb-4 p-3.5">
@@ -320,6 +325,34 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
       title="研究与观察池"
       description="观察池不是持仓。研究状态用可读标签表达；后台字段（priority / status / watching / None）不会出现在界面上。"
     >
+      <Card className="mb-3 p-3.5">
+        <SectionHeader title="打开单公司错价研究" hint="直接输入六位股票代码。没有已验证研究卡时，仍可使用手工情景模型；不会自动生成财报数值。" />
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const symbol = lookupSymbol.trim();
+            if (/^\d{6}$/.test(symbol)) navigate({ name: "research", symbol });
+          }}
+        >
+          <input
+            aria-label="股票六位代码"
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="六位股票代码，如 600519"
+            value={lookupSymbol}
+            onChange={(e) => setLookupSymbol(e.target.value)}
+            className="min-w-0 flex-1 rounded-control border border-line bg-surface-2 px-3 py-2 text-sm text-text"
+          />
+          <button
+            type="submit"
+            disabled={!/^\d{6}$/.test(lookupSymbol.trim())}
+            className="rounded-control border border-line px-3 py-2 text-sm font-medium text-text hover:bg-hover disabled:opacity-40"
+          >
+            开始研究
+          </button>
+        </form>
+      </Card>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <button
           type="button"

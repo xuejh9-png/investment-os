@@ -71,6 +71,20 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument(
         "--html", type=Path, default=ROOT / "docs" / "G1_DATA_SOURCE_AUDIT.html"
     )
+    verify = sub.add_parser(
+        "pit-verify", help="WP1：公告日与巨潮核对、归母/合并口径、时光机、更正历史"
+    )
+    verify.add_argument("--skip-date", action="store_true", help="不访问巨潮（离线自检）")
+    verify.add_argument(
+        "--filings",
+        type=Path,
+        help="JSON 清单：每条含 code/title/period_end/url，逐份核对原始披露",
+    )
+    verify.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT / "artifacts" / "pit-verify" / "g1_verify.json",
+    )
     backup = sub.add_parser("backup")
     backup.add_argument("--output", type=Path)
     export = sub.add_parser("export")
@@ -78,8 +92,89 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _git_sha() -> str | None:
+    """Commit SHA of the running tree, so a report can be tied to code."""
+    import subprocess
+
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except Exception:
+        return None
+
+
 def main() -> None:
     args = build_parser().parse_args()
+    if args.command == "pit-verify":
+        from hashlib import sha256
+
+        from investment_os.research.pit.store import PitStore
+        from investment_os.research.pit.verify import (
+            ThsFilingClient,
+            date_check,
+            delisting_check,
+            filing_check,
+            revision_check,
+            time_machine_check,
+            unit_check,
+        )
+
+        store = PitStore()
+        payload: dict = {"generated_at": datetime.now().isoformat(timespec="seconds")}
+        payload["unit_check"] = unit_check(store)
+        payload["delisting_check"] = delisting_check(store)
+        payload["time_machine"] = time_machine_check(
+            store, ["2018-10-01", "2020-07-01", "2024-01-02"]
+        )
+        sample = [s["symbol"] for s in store.load_securities()[:6]]
+        if not args.skip_date:
+            payload["date_check"] = date_check(store)
+            payload["revision_check"] = revision_check(store, symbols=sample)
+        if args.filings and args.filings.exists():
+            reports = json.loads(args.filings.read_text(encoding="utf-8"))
+            payload["filings"] = filing_check(
+                reports, client=ThsFilingClient(), store=store
+            )
+        ledger = Path.home() / "Library" / "Application Support" / \
+            "com.investmentos.desktop" / "data" / "investment_os.db"
+        payload["ledger_sha256"] = sha256(ledger.read_bytes()).hexdigest() if ledger.exists() else None
+        payload["code_sha"] = _git_sha()
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        print(
+            json.dumps(
+                {
+                    "output": str(args.output),
+                    "unit_check": {
+                        k: payload["unit_check"][k]
+                        for k in ("pairs", "over_2pct", "over_10pct", "sign_flip")
+                    },
+                    "time_machine": {
+                        day: {"facts": v["facts_visible"], "leaks": v["leak_count"]}
+                        for day, v in payload["time_machine"].items()
+                    },
+                    "date_check": {
+                        k: payload["date_check"][k]
+                        for k in ("pairs", "exact", "mismatched", "exact_rate")
+                    }
+                    if "date_check" in payload else None,
+                    "delisting_check": {
+                        k: payload["delisting_check"][k]
+                        for k in (
+                            "delisted_symbols_with_facts_after_out_date",
+                            "facts_after_out_date",
+                        )
+                    },
+                    "filings": len(payload.get("filings") or []),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return
     if args.command == "pit-report":
         from hashlib import sha256
 

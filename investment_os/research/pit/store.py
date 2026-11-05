@@ -321,12 +321,18 @@ class PitStore:
         )
         return "revised"
 
-    def facts_as_of(self, symbol: str, as_of: str) -> dict[str, dict[str, Any]]:
+    def facts_as_of(
+        self, symbol: str, as_of: str, *, period_not_after: str | None = None
+    ) -> dict[str, dict[str, Any]]:
         """Latest *known* value per field at ``as_of``.
 
         Two things are ranked, and the order matters: the newest reporting period wins,
         and within that period the newest version. Ranking by version alone would let a
         revision of an old quarter outrank a fresh quarter.
+
+        ``period_not_after`` drops reporting periods that start after a given date. The
+        filter is applied **before** ranking, so a delisted ticker falls back to its last
+        valid year instead of losing the field entirely.
         """
         with self.connect() as con:
             rows = con.execute(
@@ -339,11 +345,28 @@ class PitStore:
                                   ) AS rn
                              FROM pit_facts f
                             WHERE symbol=? AND available_from <= ?
+                              AND (? IS NULL OR period_end <= ?)
                      )
                     WHERE rn = 1""",
-                (symbol, as_of),
+                (symbol, as_of, period_not_after, period_not_after),
             ).fetchall()
         return {r["field"]: dict(r) for r in rows}
+
+    def tradable_facts_as_of(self, symbol: str, as_of: str) -> dict[str, dict[str, Any]]:
+        """Facts a **tradable** A-share listing could have shown on ``as_of``.
+
+        BaoStock keeps serving fundamentals for delisted tickers, sourced from their NEEQ
+        (三板) filings. ``facts_as_of`` answers "what did we know", which is the right
+        question for an audit; a screen that proposes a trade must additionally drop any
+        period that starts after the listing ended. Bars already stop on ``out_date``;
+        without this guard the facts do not.
+        """
+        with self.connect() as con:
+            row = con.execute(
+                "SELECT out_date FROM pit_securities WHERE symbol=?", (symbol,)
+            ).fetchone()
+        out_date = row["out_date"] if row else None
+        return self.facts_as_of(symbol, as_of, period_not_after=out_date)
 
     def fact_history(self, symbol: str, period_end: str, field: str) -> list[dict]:
         with self.connect() as con:

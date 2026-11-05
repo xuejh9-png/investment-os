@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2026-11-05T05:30:58.592Z",
+  "steps": [],
+  "problems": [],
+  "bridgePort": 50337,
+  "coverage": {
+    "hasName": true,
+    "hasPeriod": true,
+    "hasAnnounced": true,
+    "hasSource": true,
+    "hasDerivedParent": true,
+    "hasConsolidated": true,
+    "warnsNotParent": true,
+    "warnsRestatement": true,
+    "hasUnknownSection": true,
+    "hasDraftHeading": true
+  },
+  "scenarios": {
+    "hasBear": true,
+    "hasBase": true,
+    "hasBull": true,
+    "hasDiscount": true,
+    "noEvidenceWarning": true
+  },
+  "draftPersisted": true,
+  "clear": {
+    "epsEmpty": true,
+    "showsInsufficient": true
+  },
+  "dark": {
+    "background": "rgb(17, 20, 26)",
+    "overflow": false
+  },
+  "small": {
+    "overflow": false
+  },
+  "uncovered": {
+    "showsUncovered": true,
+    "noAdoptEps": true,
+    "noAdoptPrice": true,
+    "warnsNoFilling": true
+  },
+  "etf": {
+    "noWorkbench": true
+  },
+  "indexEntry": {
+    "navigated": true
+  },
+  "consoleErrors": [],
+  "failedRequests": [],
+  "failedByPage": {
+    "live": [],
+    "dark": [],
+    "small": [],
+    "uncovered": [],
+    "etf": [],
+    "index": []
+  }
+}

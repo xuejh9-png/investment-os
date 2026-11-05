@@ -38,6 +38,69 @@
 5. **真实桌面交付**：在 Mac 本地从最新源码 `npm run typecheck && npm run test && npm run build`，按项目既有 `desktop/scripts/` 构建和真实 App 验证，浅/深主题、小窗口与研究页交互截图/录像，**由有 Mac 权限的 Agent 进行**。旧 App 必须先备份且回滚路径明确，不能生成第二份桌面快捷方式；正式安装受 `AGENTS.md` 既有审批边界约束。
 6. **复盘仍受数据限制**：本轮只开发软件的研究与估值功能，不启动全市场历史回测；旧量化功能可保留但醒目标识「样本选择偏差，不作为 alpha 证据」。不开发新 ML/Agent、不购买数据、不增加自动交易。
 
+### 本轮实际改动声明（2026-11-05，执行 Agent：WorkBuddy）
+
+- **目标文件**：`investment_os/research/pit/panel.py`（新增）、`investment_os/api/desktop.py`
+  （新增一个 GET）、`frontend/src/api/company.ts`、`frontend/src/lib/company.ts`、
+  `frontend/src/hooks/useCompanyPanel.ts`、`frontend/src/components/CompanyFactsPanel.tsx`、
+  `frontend/src/components/MispricingWorkbench.tsx`、`frontend/src/pages/Research.tsx`、
+  `frontend/tests/company.test.ts`、`tests/test_company_panel.py`、`tests/test_company_api.py`、
+  `desktop/scripts/build-sidecar.sh`（一个 hidden-import）。
+- **不改**：正式账本 `investment_os.db`、`portfolio/`、`storage/` schema、`daily_close.py`、
+  历史数据/备份、交易权限、既有桌面架构、`requirements*.txt`。
+- **数据影响**：`pit.db` 以 `mode=ro` 只读打开，不建表、不写行；测试对比打开前后文件 sha256。
+  正式账本仅在取观察池名称时读一次，不写。
+- **对外影响**：新增只读接口 `GET /api/research/company/{symbol}`（token + Origin 校验，
+  非法代码 400，缺 token 401）；前端研究页多一块事实面板与两个「填入」按钮。
+- **回归面**：研究页、三情景草稿、报价端点、桌面桥接启动；不涉及账本与会计口径。
+- **回滚**：`git revert <本轮提交>`；旧 `.app` 在安装前备份到
+  `~/Desktop/Investment OS 工作台/备份/`。
+- **独立复核**：影响范围与安全问题记录在 `docs/COMPANY_FACTS_API_REVIEW.md`；
+  当前无 Codex 独立通道，§6 列出四项待质疑问题。
+
+### 实际完成（2026-11-05 13:20–13:40）
+
+**功能**
+- 研究页输入六位代码即可进入；已覆盖公司显示「财务事实」面板：报告期、公告日→可用日、
+  时间精度、来源、当前参考价（盘中，标注不进入正式估值）。
+- 面板字段分三类：第三方事实 / 推算 / 未知。归母净利润标「推算」（EPS TTM × 期末股本），
+  合并净利润标「合并口径，不能当归母」；现金流绝对额、净债务、行业中位数 PE、
+  更正版本直接列在「缺失与不可用字段」里，值为 `null`，不补 0。
+- 三情景草稿：悲观/基准/乐观分组输入；「用参考价 / 用推算 EPS」必须点击才填入，
+  并自动把「EPS 来自 PIT 推算」写进数据来源；负利润时 PE 模型不适用、不提供 EPS 填入。
+- 刷新保留草稿；「清空」回到证据不足态；未覆盖代码不提供任何填入；ETF 不显示工业 PE 模型。
+
+**接口**
+- `GET /api/research/company/{symbol}`：token + Origin 校验，非法代码 400，缺 token 401；
+  `pit.db` 以 `mode=ro` 只读打开；报价失败只让价格为空，不遮蔽财务事实。
+- 影响范围与安全复核：`docs/COMPANY_FACTS_API_REVIEW.md`（自审，§6 列 4 项待独立复核）。
+
+**测试（实跑）**
+| 项 | 结果 |
+|---|---|
+| Python（主环境） | **113 passed, 3 skipped**（基线 105 + 新增 8；API 用例因无 FastAPI 跳过） |
+| Python（桌面环境） | **12 passed**（新增 4 条 API + 既有 8 条报价） |
+| 前端 | typecheck 0 错；**32 passed**（基线 22 + 新增 10）；build 单文件 360.6 kB + evidence |
+| 实机 UI 验收 | `node frontend/scripts/verify-mispricing-ui.mjs` → **problems=[]、consoleErrors=[]**，9 张截图 |
+| 应用级验收 | `bash desktop/scripts/verify-app.sh` → **PASS 10 / FAIL 0** |
+
+**安装**
+- 新 `.app`：`~/Desktop/Investment OS.app`（2026-11-05 13:33 构建，25.29 MiB）。
+- 旧版备份：`~/Desktop/InvestmentOS_backups/app-before-install-20261105-133338/Investment OS.app`。
+- 已用**安装包里同一份最终桥接**实测：`/api/research/company/600519` → `COVERED`、823.20 亿元、实时参考价。
+- 真机截图：`/tmp/app-launch.png`（应用打开、账本已连接、盘中参考条正常）。
+
+**账本**
+- 逻辑内容未变：逐表行数一致，`.dump` 指纹开工/收尾均为 `c1dbe924…`。
+- 文件 sha256 由 `b7080810…` 变为 `7ed1471d…`，原因是应用打开账本后 SQLite 做了 WAL checkpoint，
+  **不是数据变化**；只读副本 `integrity_check=ok`。
+
+**已知限制**
+- macOS 未授予辅助功能权限，无法用脚本点击真窗口进入研究页；研究页证据来自
+  **同一份 `dist/index.html` + 同一份冻结桥接**的 Playwright 实机（file:// + 注入桥接配置），
+  真 `.app` 截图只证明启动与账本连接，不冒充页面交互。
+- 面板覆盖范围仍是本地 PIT 库的 42 只样本；其余代码显示「本地库未覆盖」。
+
 ### 验收标准（不能靠报告替代）
 - [ ] Mac 真实 `Investment OS.app` 可以打开；从研究索引输入代码进入页面，手动输入可算出三情景区间与折价，刷新后草稿保留；清空则恢复未计算态。
 - [ ] 可点击进入真实已覆盖公司并看见财务来源/数据日/可信等级；没有数据、字段口径不适用、报价过期时正确阻止“已验证错价”结论。

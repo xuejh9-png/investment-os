@@ -16,6 +16,8 @@ import { Card, EmptyState, EvidenceLink, SectionHeader, Tag, LinkButton, Provena
 import { PageFrame } from "../components/PageFrame";
 import { EventCard } from "../components/EventCard";
 import { MispricingWorkbench } from "../components/MispricingWorkbench";
+import { CompanyFactsPanel } from "../components/CompanyFactsPanel";
+import { useCompanyPanel } from "../hooks/useCompanyPanel";
 import type { Route } from "../router";
 import type { ResearchState } from "../types";
 
@@ -39,6 +41,8 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
     return data.watchlist.filter((w) => (stateFilter === "all" ? true : w.research_state === stateFilter));
   }, [data.watchlist, stateFilter]);
 
+  const { panel, error: panelError, loading: panelLoading } = useCompanyPanel(route.symbol);
+
   /* ---------------- detail view ---------------- */
   if (route.symbol) {
     const dossier = data.research[route.symbol];
@@ -58,7 +62,12 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
             title="该标的还没有研究卡"
             hint={`当前状态：${STATE_LABEL[watch?.research_state ?? "undiscovered"]}。可以保留用户原始观点，不会自动编造三情景目标价。`}
           />
-          {watch?.asset_type !== "etf" ? <MispricingWorkbench key={route.symbol} symbol={route.symbol} /> : null}
+          {watch?.asset_type !== "etf" ? (
+            <>
+              <CompanyFactsPanel panel={panel} error={panelError} loading={panelLoading} />
+              <MispricingWorkbench key={route.symbol} symbol={route.symbol} panel={panel} />
+            </>
+          ) : null}
           <div className="mt-4">
             <LinkButton onClick={() => navigate({ name: "research" })}>返回研究索引 →</LinkButton>
           </div>
@@ -94,7 +103,10 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
           </LinkButton>
         </div>
 
-        {dossier.asset_type !== "etf" ? <MispricingWorkbench key={dossier.symbol} symbol={dossier.symbol} /> : null}
+        {dossier.asset_type !== "etf" ? (
+          <CompanyFactsPanel panel={panel} error={panelError} loading={panelLoading} />
+        ) : null}
+        {dossier.asset_type !== "etf" ? <MispricingWorkbench key={dossier.symbol} symbol={dossier.symbol} panel={panel} /> : null}
 
         {/* ① one-line thesis, user's own words first */}
         <Card className="mb-4 p-3.5">

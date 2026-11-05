@@ -670,6 +670,64 @@ def create_app(db_path: str | Path, token: str, *, stale_after_days: int = 4) ->
         data["build"] = research_snapshot.build_state()
         return data
 
+    @app.get("/api/research/company/{symbol}")
+    def api_research_company(
+        symbol: str, _: None = Depends(require_token)
+    ) -> dict[str, Any]:
+        """单公司财务事实面板：只读、白名单字段、缺失即 UNKNOWN。
+
+        与 ``/api/research/{symbol}`` 的研究卡不同，这里的事实来自本地 PIT 研究库
+        （``$APP_DATA_DIR/research/pit.db``），不读也不写正式账本。价格是盘中参考价，
+        明确标注「不进入正式估值」。
+        """
+        code = symbol.strip()
+        if not (len(code) == 6 and code.isdigit()):
+            raise HTTPException(status_code=400, detail="股票代码必须是六位数字")
+
+        from investment_os.research.pit.panel import build_company_panel
+
+        name_hint = None
+        repo = state.get("repo")
+        if repo is not None:
+            try:
+                name_hint = next(
+                    (row["name"] for row in _watchlist(repo) if str(row["symbol"]) == code),
+                    None,
+                )
+            except Exception:  # a ledger problem must not hide the research facts
+                name_hint = None
+
+        panel = build_company_panel(code, name_hint=name_hint)
+        try:
+            snapshot = _QUOTE_SERVICE.snapshot([code])
+        except Exception as exc:  # noqa: BLE001 - report, never fabricate a price
+            panel["price"] = {
+                "value": None,
+                "reason": f"报价服务不可用：{type(exc).__name__}",
+                "notice": "盘中参考价，不进入正式估值。",
+            }
+            return panel
+        quote = (snapshot.get("quotes") or [None])[0]
+        if quote is None:
+            error = (snapshot.get("errors") or [{}])[0].get("reason")
+            panel["price"] = {
+                "value": None,
+                "reason": error or "行情源未返回该标的",
+                "notice": "盘中参考价，不进入正式估值。",
+            }
+            return panel
+        panel["price"] = {
+            "value": quote.get("price"),
+            "source": quote.get("source"),
+            "quote_time": quote.get("quote_time"),
+            "fetched_at": snapshot.get("fetched_at"),
+            "is_stale": quote.get("is_stale"),
+            "stale_reason": quote.get("stale_reason"),
+            "market_state_label": snapshot.get("market_state_label"),
+            "notice": "盘中参考价，不进入正式估值；手工输入价格时以你的来源为准。",
+        }
+        return panel
+
     @app.get("/api/research/experiments/{exp_id}")
     def api_research_experiment(exp_id: str, _: None = Depends(require_token)) -> dict[str, Any]:
         from investment_os.research import lab

@@ -1,200 +1,288 @@
-"""Opportunity radar: real cross-sectional factor ranking with an explicit quality gate.
+"""Explainable value screens: public data, read-only PIT, no ledger writes.
 
-The old endpoint returned ``opportunities: []`` unconditionally. This module replaces it
-with a computation that can be wrong in public: every candidate carries the factors that
-produced its score, the data date it was computed on, and the condition that would
-invalidate it.
-
-What it deliberately does **not** do:
-  * no demo rows to fill an empty table — an empty result is reported as empty;
-  * no "catalyst" invented from nothing: event data is not connected this round, and the
-    field says so;
-  * no claim of a whole-market ranking: the universe is the top-N turnover list, and the
-    coverage note travels with the result.
+Signals order research work, never investments. Missing coverage is not a negative
+screen. Financials are same-provider, same-period and released before the quote day.
+The legacy entry point remains; momentum ranking is retired.
 """
-
 from __future__ import annotations
 
+import copy
+import json
 import math
-from statistics import fmean, pstdev
-from typing import Sequence
+import sqlite3
+import threading
+import time
+from collections import Counter
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
-from investment_os.research import dataset as dataset_mod
-from investment_os.research.backtest import Series
-from investment_os.research.store import ResearchStore
+from investment_os.research import feed
+from investment_os.research.paths import pit_db_path
+
+CN = ZoneInfo("Asia/Shanghai")
+RULE_VERSION = "value-screen-1"
+MAX_QUOTE_AGE_DAYS = 4
+MAX_REPORT_AGE_DAYS = 200
+PB_CEILING = 1.0
+PE_CEILING = 15.0
+SMALL_CAP_CNY = 5e9
+LOW_TURNOVER_PCT = 1.0
+MIN_AMOUNT_CNY = 1e6
+SOURCE = "东方财富数据中心（供应商口径，未经财报原文逐项核验）"
+METHOD = "任一线索：0<PB≤1；或0<PE(TTM)≤15且两期盈利为正、同报告期经营现金流/归母利润≥0.8；或总市值≤50亿元且换手≤1%。成交额<100万元不作低关注利好。排序按线索数，不预测收益。"
+_URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 
 
-def _pct_rank(values: Sequence[float], value: float) -> float:
-    if not values:
-        return 0.0
-    below = sum(1 for v in values if v <= value)
-    return below / len(values)
-
-
-def _safe_ret(closes: list[float], n: int) -> float | None:
-    if len(closes) <= n or closes[-1 - n] <= 0:
+def number(value):
+    try:
+        n = float(value)
+        return n if math.isfinite(n) else None
+    except (TypeError, ValueError):
         return None
-    return closes[-1] / closes[-1 - n] - 1
 
 
-def _vol(closes: list[float], n: int = 20) -> float | None:
-    if len(closes) <= n:
+def day(value):
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
         return None
-    rets = [closes[i] / closes[i - 1] - 1 for i in range(len(closes) - n, len(closes)) if closes[i - 1] > 0]
-    if len(rets) < 5:
-        return None
-    return pstdev(rets) * math.sqrt(252)
 
 
-def compute_candidates(
-    *,
-    store: ResearchStore,
-    dataset: dict,
-    top_n: int = 8,
-    persist: bool = True,
-) -> dict:
-    payload = dataset.get("payload") or {}
-    usable: list[str] = payload.get("usable") or []
-    if not usable:
-        return {
-            "available": False,
-            "reason": "数据集没有通过质量门的标的",
-            "candidates": [],
-        }
+def market_rows(report, columns, condition):
+    """Bounded stable pagination; incomplete data must not look complete."""
+    rows = []
+    for page in range(1, 21):
+        params = dict(reportName=report, columns=columns, filter=condition,
+                      pageSize=500, pageNumber=page, sortColumns="SECURITY_CODE", sortTypes="1")
+        payload = json.loads(feed._fetch(_URL + "?" + urlencode(params), timeout=8, retries=0))
+        result = payload.get("result")
+        if payload.get("code") == 9201 and result is None:
+            return []
+        if payload.get("success") is not True or not isinstance(result, dict):
+            raise RuntimeError("公开数据源未返回有效结果")
+        rows.extend(result.get("data") or [])
+        if page >= int(result.get("pages") or 0):
+            if result.get("count") is None or len(rows) != result["count"]:
+                raise RuntimeError("公开数据分页数量不完整")
+            if len({r.get("SECURITY_CODE") for r in rows}) != len(rows):
+                raise RuntimeError("公开数据分页存在重复代码")
+            return rows
+    raise RuntimeError("公开数据超过单轮10000条上限")
 
-    panel = store.load_bars(usable, start=dataset.get("start_date"), end=dataset.get("end_date"))
-    names = {row["symbol"]: row["name"] for row in store.load_universe()}
 
-    rows: list[dict] = []
-    excluded: list[dict] = []
-    as_of = None
+def read_securities(path: Path):
+    # PitStore.__init__ creates tables, so use a read-only connection directly.
+    with sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) as con:
+        con.row_factory = sqlite3.Row
+        return [dict(r) for r in con.execute("SELECT * FROM pit_securities")]
 
-    for symbol, bars in panel.items():
-        if len(bars) < 80:
-            excluded.append({"symbol": symbol, "reason": f"日线仅 {len(bars)} 根"})
-            continue
-        gate = dataset_mod.quality_gate(symbol, bars)
-        if not gate["usable"]:
-            excluded.append({"symbol": symbol, "reason": "；".join(gate["reasons"])})
-            continue
-        ser = Series(symbol, bars)
-        last_date = bars[-1]["date"]
-        as_of = max(as_of or last_date, last_date)
-        closes = ser.closes
-        price = closes[-1]
 
-        mom20 = _safe_ret(closes, 20)
-        ret5 = _safe_ret(closes, 5)
-        vol20 = _vol(closes, 20)
-        ma20 = fmean(closes[-20:]) if len(closes) >= 20 else None
-        high60 = max(closes[-60:]) if len(closes) >= 60 else None
-        amount5 = fmean([b["close"] * b["volume"] * 100 for b in bars[-5:]])
-        amount20 = fmean([b["close"] * b["volume"] * 100 for b in bars[-20:]])
-        if None in (mom20, vol20, ma20):
-            excluded.append({"symbol": symbol, "reason": "关键因子缺失"})
-            continue
+def expected_period(today):
+    choices = [date(y, m, d) for y in (today.year - 1, today.year)
+               for m, d in ((3, 31), (6, 30), (9, 30), (12, 31))]
+    return max(p for p in choices if p + timedelta(days=65 if p.month == 6 else 121 if p.month == 12 else 32) < today)
 
-        bar = bars[-1]
-        rows.append(
-            {
-                "symbol": symbol,
-                "name": names.get(symbol, symbol),
-                "date": last_date,
-                "price": round(price, 2),
-                "mom20": mom20,
-                "ret5": ret5,
-                "vol20": vol20,
-                "ma20_gap": price / ma20 - 1 if ma20 else None,
-                "drawdown60": (price / high60 - 1) if high60 else None,
-                "amount_ratio": (amount5 / amount20) if amount20 else None,
-                "amount_5d": amount5,
-                "suspended": bar["volume"] <= 0,
-            }
-        )
 
-    if not rows:
-        return {"available": False, "reason": "没有可计算因子的标的", "candidates": [], "excluded": excluded[:20]}
-
-    mom_pool = [r["mom20"] for r in rows]
-    vol_pool = [r["vol20"] for r in rows]
-    trend_pool = [r["ma20_gap"] for r in rows if r["ma20_gap"] is not None]
-    amount_pool = [r["amount_ratio"] for r in rows if r["amount_ratio"] is not None]
-
+def financial_map(rows, period, quote_day):
+    out = {}
     for row in rows:
-        p_mom = _pct_rank(mom_pool, row["mom20"])
-        p_vol = _pct_rank(vol_pool, row["vol20"])
-        p_trend = _pct_rank(trend_pool, row["ma20_gap"]) if row["ma20_gap"] is not None else 0.5
-        p_amount = _pct_rank(amount_pool, row["amount_ratio"]) if row["amount_ratio"] is not None else 0.5
-        # Momentum carries the thesis; low volatility is a penalty, not a signal; trend
-        # position and volume confirm. Weights are fixed and documented on the page.
-        score = 0.40 * p_mom + 0.25 * (1 - p_vol) + 0.20 * p_trend + 0.15 * p_amount
-        if row["suspended"]:
-            score *= 0.5  # cannot be traded today: keep it visible but ranked down
-        row.update(
-            {
-                "score": round(score, 4),
-                "p_mom": round(p_mom, 3),
-                "p_vol": round(p_vol, 3),
-                "p_trend": round(p_trend, 3),
-                "p_amount": round(p_amount, 3),
-            }
-        )
+        notice = day(row.get("NOTICE_DATE"))
+        report = day(row.get("REPORTDATE") or row.get("REPORT_DATE"))
+        source = str(row.get("source", SOURCE)).lower()
+        if report == period and notice and report < notice < quote_day and not row.get("is_demo") and not any(x in source for x in ("demo", "fixture", "offline")):
+            out[row["SECURITY_CODE"]] = row
+    return out
 
-    rows.sort(key=lambda r: r["score"], reverse=True)
-    selected = rows[:top_n]
-    for i, row in enumerate(selected, 1):
-        row["rank"] = i
-        row["factors"] = [
-            {"key": "mom20", "label": "20日动量", "value": round(row["mom20"], 4), "percentile": row["p_mom"]},
-            {"key": "vol20", "label": "20日波动", "value": round(row["vol20"], 4), "percentile": row["p_vol"], "direction": "low_better"},
-            {"key": "ma20_gap", "label": "距MA20", "value": round(row["ma20_gap"], 4) if row["ma20_gap"] is not None else None, "percentile": row["p_trend"]},
-            {"key": "amount_ratio", "label": "5日量能比", "value": round(row["amount_ratio"], 3) if row["amount_ratio"] is not None else None, "percentile": row["p_amount"]},
-            {"key": "drawdown60", "label": "距60日高点", "value": round(row["drawdown60"], 4) if row["drawdown60"] is not None else None},
-        ]
-        row["window"] = "5–20 个交易日"
-        row["tradable"] = {
-            "status": "停牌/无成交" if row["suspended"] else "可交易（按下一交易日开盘）",
-            "note": "回测假设 T+1 开盘成交；涨停或停牌时无法买入",
-        }
-        row["thesis"] = (
-            f"20 日动量位于池内前 {round((1 - row['p_mom']) * 100)}%，"
-            f"距 MA20 {round((row['ma20_gap'] or 0) * 100, 1)}%，"
-            f"波动处于池内最低 {round((1 - row['p_vol']) * 100)}% 区间。"
-        )
-        row["risk"] = (
-            f"若市场转弱，{round(abs(row['drawdown60'] or 0) * 100, 1)}% 的距高点回撤可能继续扩大；"
-            f"该分数不含基本面与事件信息。"
-        )
-        row["invalidation"] = "收盘跌破 MA20 且 20 日动量转负，或成交额萎缩至池内后 30%"
-        row["catalyst"] = None
-        row["catalyst_note"] = "本轮未接入事件数据，不提供催化判断"
-        row["research_link"] = f"#/research/{row['symbol']}"
-        row["data_as_of"] = row["date"]
-        row.pop("p_mom", None)
-        row.pop("p_vol", None)
-        row.pop("p_trend", None)
-        row.pop("p_amount", None)
 
-    universe_meta = store.get_meta("universe") or {}
-    result = {
-        "available": True,
-        "as_of": as_of,
-        "computed_at": as_of,
-        "candidates": selected,
-        "coverage": {
-            "universe_size": len(usable),
-            "eligible": len(rows),
-            "excluded": len(excluded),
-            "excluded_sample": excluded[:10],
-            "coverage_note": universe_meta.get("coverage_note")
-            or f"候选来自 {len(usable)} 只通过质量门的标的，不是全市场。",
-            "method": "20日动量 40% + 低波动 25% + 距MA20 20% + 5日量能 15%，横截面百分位打分",
-        },
-        "source": dataset.get("source"),
-        "dataset_id": dataset.get("id"),
-        "risk_note": "候选是研究起点，不是买入建议；不含基本面、估值与事件证据。",
-    }
-    if persist and selected:
-        store.save_candidates(as_of or "", selected)
-        store.set_meta("last_scan", {k: v for k, v in result.items() if k != "candidates"})
-    return result
+def screen_rows(valuations, quotes, securities, profits, prior_profits, cashflows, *, today, period, prior_period, source_errors=()):
+    """Pure screen. Tests supply adversarial records without network or real data."""
+    master = {s["symbol"].replace(".", ""): s for s in securities}
+    counts, excluded, candidates, dates = Counter(), [], [], []
+    for value in valuations:
+        code = str(value.get("SECURITY_CODE", ""))
+        exchange = str(value.get("SECUCODE", "")).split(".")[-1].lower()
+        symbol = exchange + code
+        sec, q = master.get(symbol), quotes.get(symbol)
+        volume = number(q.volume) if q else None
+        amount = number(q.amount_cny) if q else None
+        turnover = number(q.turnover_rate) if q else None
+        quote_day = day(value.get("TRADE_DATE"))
+        try:
+            trade_day = datetime.strptime(q.as_of, "%Y%m%d%H%M%S").date() if q else None
+        except (TypeError, ValueError):
+            trade_day = None
+        reason = None
+        if exchange not in ("sh", "sz") or not code.isascii() or not code.isdigit() or len(code) != 6 or value.get("SECUCODE", "").split(".")[0] != code or code[:3] not in ("600", "601", "603", "605", "688", "689", "000", "001", "002", "003", "300", "301", "302"):
+            reason = "非本轮沪深A股范围"
+        elif not sec or not day(sec.get("ipo_date")):
+            reason = "上市状态未核验"
+        elif sec.get("is_delisted") or sec.get("out_date") or day(sec["ipo_date"]) > today:
+            reason = "退市或尚未上市"
+        elif not quote_day or quote_day > today or (today - quote_day).days > MAX_QUOTE_AGE_DAYS:
+            reason = "估值快照过期或日期无效"
+        elif any(t in str(value.get("source", SOURCE)).lower() for t in ("demo", "fixture", "offline")) or value.get("is_demo"):
+            reason = "演示或离线数据"
+        elif not q or not trade_day or trade_day < quote_day or trade_day > today or (trade_day - quote_day).days > MAX_QUOTE_AGE_DAYS or not math.isfinite(q.price or math.nan):
+            reason = "行情缺失、过期或日期无效"
+        elif q.tradable_price is None or volume is None or volume <= 0 or amount is None or amount <= 0:
+            reason = "停牌、无成交或可交易性未知"
+        elif number(value.get("CLOSE_PRICE")) is None or number(value["CLOSE_PRICE"]) <= 0 or number(q.price if trade_day == quote_day else q.prev_close) is None or abs((q.price if trade_day == quote_day else q.prev_close) / number(value["CLOSE_PRICE"]) - 1) > .02:
+            reason = "两源参考价不一致"
+        if reason:
+            counts[reason] += 1
+            if len(excluded) < 20:
+                excluded.append({"symbol": code, "reason": reason})
+            continue
+        counts["tradable"] += 1
+        dates.append(quote_day.isoformat())
+        profit = financial_map(profits.get(code, []), period, quote_day).get(code, {})
+        prior = financial_map(prior_profits.get(code, []), prior_period, quote_day).get(code, {})
+        cash = financial_map(cashflows.get(code, []), period, quote_day).get(code, {})
+        np, prior_np, cfo = number(profit.get("PARENT_NETPROFIT")), number(prior.get("PARENT_NETPROFIT")), number(cash.get("NETCASH_OPERATE"))
+        if (today - period).days > MAX_REPORT_AGE_DAYS:
+            np = cfo = None
+        if np is not None and cfo is not None:
+            counts["financial_covered"] += 1
+        pb, pe, cap = number(value.get("PB_MRQ")), number(value.get("PE_TTM")), number(value.get("TOTAL_MARKET_CAP"))
+        industry = value.get("BOARD_NAME") or "UNKNOWN"
+        specialist = any(x in industry for x in ("半导体", "软件", "生物", "医药", "医疗"))
+        financial = any(x in industry for x in ("银行", "保险", "证券", "金融"))
+        reasons = []
+        if pb is not None or pe is not None:
+            counts["valuation_covered"] += 1
+        if not specialist and pb is not None and 0 < pb <= PB_CEILING:
+            reasons.append(f"资产折价线索：供应商PB {pb:.2f}≤1；净资产质量尚待核实")
+        if not specialist and not financial and pe is not None and 0 < pe <= PE_CEILING and np is not None and np > 0 and prior_np is not None and prior_np > 0 and cfo is not None and cfo / np >= .8:
+            reasons.append(f"盈利/现金流线索：PE(TTM) {pe:.2f}；两期归母为正，本期经营现金流/归母 {cfo / np:.2f}")
+        if cap is not None and 0 < cap <= SMALL_CAP_CNY and turnover is not None and 0 < turnover <= LOW_TURNOVER_PCT and amount >= MIN_AMOUNT_CNY:
+            reasons.append("低关注线索：总市值≤50亿元、当日换手≤1%；不等于长期低迷或已证实被忽视")
+        if not reasons:
+            counts["no_signal"] += 1
+            continue
+        risks = ["低估值可能反映资产减值、负债或治理问题；关联交易与保守资产价值 UNKNOWN",
+                 "公告事件/长期价格低迷未接通；不能认定市场过度反应",
+                 "财报更正历史不可还原；本轮不作历史回测或收益有效性证明"]
+        is_st = "ST" in q.name.upper()
+        trap = is_st or (np is not None and np <= 0) or (not financial and cfo is not None and cfo <= 0) or (pe is not None and pe < 0) or (pb is not None and pb < 0)
+        if is_st:
+            risks.insert(0, "ST/治理风险：不假设可恢复，存在退市与交易限制风险")
+        if (np is not None and np <= 0) or (pe is not None and pe < 0):
+            risks.insert(0, "价值陷阱风险：亏损；低PB不代表便宜")
+        if not financial and cfo is not None and cfo <= 0:
+            risks.insert(0, "价值陷阱风险：本期经营现金流非正，盈利缺少现金支撑")
+        if pb is not None and pb <= 0:
+            risks.insert(0, "净资产口径需核实：非正PB不适用资产折价模型")
+        if amount < MIN_AMOUNT_CNY:
+            risks.insert(0, "流动性很低，退出困难；没有因此加分")
+        if specialist:
+            risks.insert(0, "行业模型不适用：传统PE/PB不作入选依据，需人工研究")
+        if financial:
+            risks.append("金融业现金流不可套用一般企业标准")
+        unknown = [label for label, n in (("本期归母净利润", np), ("同报告期经营现金流", cfo), ("对照期归母净利润", prior_np), ("PB", pb), ("PE(TTM)", pe)) if n is None]
+        if unknown:
+            risks.append("UNKNOWN：" + "、".join(unknown))
+        candidates.append(dict(
+            symbol=code, name=q.name, score=len(reasons) / 3, signals=reasons,
+            price=number(value["CLOSE_PRICE"]), data_as_of=quote_day.isoformat(),
+            quote_time=q.as_of, source=SOURCE + "；腾讯财经（同日价或随后交易日昨收交叉核对；成交另列行情时间）",
+            pb=pb, pe_ttm=pe, total_cap=cap, turnover=turnover, amount=amount,
+            industry=industry, parent_profit=np, operating_cashflow=cfo, prior_parent_profit=prior_np,
+            financial_period=period.isoformat() if profit or cash else None,
+            prior_period=prior_period.isoformat() if prior else None,
+            profit_notice=profit.get("NOTICE_DATE"), cashflow_notice=cash.get("NOTICE_DATE"),
+            quality="价值陷阱风险" if trap else "证据不足" if unknown or specialist else "待人工核验",
+            risk="；".join(risks), thesis="；".join(reasons),
+            invalidation="公告或原文否定财务口径、重大减值/负债/治理恶化、流动性不足，均应重新核查",
+            tradable={"status": "最近行情有成交（不保证可成交）", "note": "不等于下一交易日可交易；涨跌停/ST限制需人工核实"},
+            rule_version=RULE_VERSION, is_demo=False,
+        ))
+    candidates.sort(key=lambda r: (-len(r["signals"]), r["symbol"]))
+    for rank, row in enumerate(candidates, 1):
+        row["rank"] = rank
+    excluded_counts = {k: v for k, v in counts.items() if k not in ("tradable", "financial_covered", "valuation_covered", "no_signal")}
+    return dict(available=True, status="READY", rule_version=RULE_VERSION, as_of=max(dates) if dates else None,
+                computed_at=datetime.now(CN).isoformat(timespec="seconds"), candidates=candidates,
+                risk_note="仅为研究线索，不是买入建议。人工确认才进入待研究列表。",
+                coverage=dict(market_total=None, source_records=len(valuations), universe_size=len(securities),
+                              listed=sum(not s.get("is_delisted") and not s.get("out_date") for s in securities),
+                              tradable=counts["tradable"], financial_covered=counts["financial_covered"],
+                              valuation_covered=counts["valuation_covered"], eligible=len(candidates),
+                              no_signal=counts["no_signal"], excluded=sum(excluded_counts.values()),
+                              excluded_reasons=excluded_counts, excluded_sample=excluded,
+                              master_as_of=max((s.get("fetched_at", "") for s in securities), default=None),
+                              coverage_note="按公开源全量沪深估值记录扫描，不限成交额前400名。全市场法定总数 UNKNOWN；北交所未覆盖；上市状态依赖本地证券主数据，快照后新增上市未核验则排除。财务缺失不能解释为没有机会。",
+                              method=METHOD, source_errors=list(source_errors)))
+
+
+def build_value_board(*, today=None, db_path=None):
+    today = today or datetime.now(CN).date()
+    securities = read_securities(Path(db_path) if db_path else pit_db_path())
+    valuations = []
+    for lag in range(MAX_QUOTE_AGE_DAYS + 1):
+        target = today - timedelta(days=lag)
+        valuations = market_rows("RPT_VALUEANALYSIS_DET", "SECURITY_CODE,SECUCODE,BOARD_NAME,TRADE_DATE,PE_TTM,PB_MRQ,TOTAL_MARKET_CAP,CLOSE_PRICE", f"(TRADE_DATE='{target}')")
+        if valuations:
+            break
+    if not valuations:
+        raise RuntimeError("最近四天没有可用估值快照，不能解释为零候选")
+    symbols = [r["SECUCODE"].split(".")[-1].lower() + r["SECURITY_CODE"] for r in valuations]
+    quotes = feed.batch_quotes(symbols, timeout=6, retries=0)
+    period = expected_period(today)
+    prior_period = date(period.year - 1, 12, 31)
+    source_errors = []
+
+    def disclosures(report, columns, p, date_key):
+        try:
+            rows = market_rows(report, columns, f"({date_key}='{p}')(SECURITY_TYPE_CODE=\"058001001\")")
+        except Exception as exc:
+            source_errors.append(f"{p}财务数据未连接（{type(exc).__name__}）；对应字段 UNKNOWN")
+            return {}
+        return {r["SECURITY_CODE"]: [r] for r in rows}
+
+    cols = "SECURITY_CODE,REPORTDATE,NOTICE_DATE,PARENT_NETPROFIT"
+    profits = disclosures("RPT_LICO_FN_CPD", cols, period, "REPORTDATE")
+    prior = disclosures("RPT_LICO_FN_CPD", cols, prior_period, "REPORTDATE")
+    cash = disclosures("RPT_DMSK_FN_CASHFLOW", "SECURITY_CODE,REPORT_DATE,NOTICE_DATE,NETCASH_OPERATE", period, "REPORT_DATE")
+    return screen_rows(valuations, quotes, securities, profits, prior, cash,
+                       today=today, period=period, prior_period=prior_period, source_errors=source_errors)
+
+
+class ScannerService:
+    """One finite on-demand worker. No timer, DB writes or unlimited retries."""
+    def __init__(self, builder=build_value_board):
+        self.builder = builder
+        self.lock = threading.Lock()
+        self.result = None
+        self.running = False
+        self.finished = 0.0
+
+    def get(self, *, refresh=False):
+        with self.lock:
+            if not self.running and (self.result is None or refresh or time.monotonic() - self.finished > 900):
+                self.running = True
+                threading.Thread(target=self._run, daemon=True, name="value-screen").start()
+            if self.running:
+                return {"status": "BUILDING", "available": False, "candidates": [], "reason": "正在核对公开估值、成交与财报数据"}
+            return copy.deepcopy(self.result)
+
+    def _run(self):
+        try:
+            result = self.builder()
+        except Exception as exc:
+            result = {"status": "FAILED", "available": False, "candidates": [], "reason": f"筛选数据未连接（{type(exc).__name__}）。稍后可手动重试，不代表没有机会。"}
+        with self.lock:
+            self.result, self.running, self.finished = result, False, time.monotonic()
+
+
+SERVICE = ScannerService()
+
+
+def compute_candidates(*, store, dataset, top_n=8, persist=True):
+    """Legacy signature: share the finite worker, never block a market rebuild.
+
+    Network/PIT failure belongs to the opportunity board, not the unrelated market
+    and experiment snapshot. Only the new opportunity page consumes the new rows.
+    """
+    return SERVICE.get()

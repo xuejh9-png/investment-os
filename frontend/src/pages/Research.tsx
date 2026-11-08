@@ -18,8 +18,10 @@ import { EventCard } from "../components/EventCard";
 import { MispricingWorkbench } from "../components/MispricingWorkbench";
 import { CompanyFactsPanel } from "../components/CompanyFactsPanel";
 import { useCompanyPanel } from "../hooks/useCompanyPanel";
+import { archiveCandidate, readQueue, type QueueEntry } from "../lib/researchQueue";
+import { fmtAmount, fmtNum } from "../lib/useResearchBoard";
 import type { Route } from "../router";
-import type { ResearchState } from "../types";
+import type { ResearchState, WatchItem } from "../types";
 
 const STATE_ORDER: ResearchState[] = ["undiscovered", "screening", "deep_research", "tracking", "paused", "thesis_broken"];
 
@@ -33,13 +35,33 @@ const STATE_LABEL: Record<ResearchState, string> = {
 };
 
 export function Research({ route, navigate }: { route: Route; navigate: (route: Route) => void }) {
-  const { data, eventStates, setEventState } = useApp();
+  const { data, eventStates, setEventState, backendMode } = useApp();
   const [stateFilter, setStateFilter] = useState<ResearchState | "all">("all");
   const [lookupSymbol, setLookupSymbol] = useState("");
+  const [queue, setQueue] = useState(() => {
+    try { return { entries: readQueue(window.localStorage, backendMode), error: "" }; }
+    catch (e) { return { entries: [] as QueueEntry[], error: e instanceof Error ? e.message : "待研究列表未读取" }; }
+  });
+  const pending = new Map(queue.entries.filter(e => e.active).map(e => [e.candidate.symbol, e]));
+  const watchlist = useMemo(() => {
+    const merged = new Map<string, WatchItem>(data.watchlist.map(w => [w.symbol, w]));
+    for (const entry of queue.entries.filter(e => e.active)) {
+      const c = entry.candidate;
+      if (!merged.has(c.symbol)) merged.set(c.symbol, {
+        symbol: c.symbol, name: c.name, market: "CN", asset_type: "stock", source: "local_watchlist",
+        research_state: "screening", last_sync: entry.addedAt, thesis_id: null, theme: "机会初筛 · 人工确认",
+      });
+    }
+    return [...merged.values()];
+  }, [data.watchlist, queue.entries]);
+  const removePending = (symbol: string) => {
+    try { setQueue({ entries: archiveCandidate(window.localStorage, backendMode, symbol), error: "" }); }
+    catch (e) { setQueue(prev => ({ ...prev, error: e instanceof Error ? e.message : "未能移出待研究" })); }
+  };
 
   const rows = useMemo(() => {
-    return data.watchlist.filter((w) => (stateFilter === "all" ? true : w.research_state === stateFilter));
-  }, [data.watchlist, stateFilter]);
+    return watchlist.filter((w) => (stateFilter === "all" ? true : w.research_state === stateFilter));
+  }, [watchlist, stateFilter]);
 
   const { panel, error: panelError, loading: panelLoading } = useCompanyPanel(route.symbol);
 
@@ -47,7 +69,8 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
   if (route.symbol) {
     const dossier = data.research[route.symbol];
     const holding = data.holdings.find((h) => h.symbol === route.symbol);
-    const watch = data.watchlist.find((w) => w.symbol === route.symbol);
+    const watch = watchlist.find((w) => w.symbol === route.symbol);
+    const origin = queue.entries.find(e => e.candidate.symbol === route.symbol);
     const name = dossier?.name ?? holding?.name ?? watch?.name ?? route.symbol;
 
     if (!dossier) {
@@ -57,6 +80,7 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
           title={`${name} · 尚未建立研究假设`}
           description="系统不会自动生成结论。只有在你建立研究卡之后，才开始追踪与复核。"
         >
+          {origin ? <ScreeningOrigin entry={origin} /> : null}
           <EmptyState
             icon={<FileWarning size={20} />}
             title="该标的还没有研究卡"
@@ -89,6 +113,7 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
           </div>
         }
       >
+        {origin ? <ScreeningOrigin entry={origin} /> : null}
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Tag tone="neutral">{dossier.symbol}</Tag>
           <Tag tone="accent">{STATE_LABEL[dossier.research_state]}</Tag>
@@ -337,6 +362,7 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
       title="研究与观察池"
       description="观察池不是持仓。研究状态用可读标签表达；后台字段（priority / status / watching / None）不会出现在界面上。"
     >
+      {queue.error ? <p role="alert" className="mb-3 text-sm text-warn">{queue.error}</p> : null}
       <Card className="mb-3 p-3.5">
         <SectionHeader title="打开单公司错价研究" hint="直接输入六位股票代码。没有已验证研究卡时，仍可使用手工情景模型；不会自动生成财报数值。" />
         <form
@@ -374,10 +400,10 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
             stateFilter === "all" ? "bg-nav-selected font-semibold text-text" : "text-text-muted hover:bg-hover",
           )}
         >
-          全部（{data.watchlist.length}）
+          全部（{watchlist.length}）
         </button>
         {STATE_ORDER.map((state) => {
-          const count = data.watchlist.filter((w) => w.research_state === state).length;
+          const count = watchlist.filter((w) => w.research_state === state).length;
           if (count === 0) return null;
           return (
             <button
@@ -398,7 +424,7 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
       <Card className="p-0">
         <ul className="divide-y divide-line">
           {rows.map((w) => (
-            <li key={w.symbol}>
+            <li key={w.symbol} className="flex items-center">
               <button
                 type="button"
                 onClick={() => navigate({ name: "research", symbol: w.symbol })}
@@ -412,7 +438,7 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
                     {w.last_sync ? ` · 同步 ${formatDateTime(w.last_sync)}` : " · 尚未同步"}
                   </span>
                 </span>
-                <Tag tone={w.research_state === "deep_research" ? "accent" : "neutral"}>{STATE_LABEL[w.research_state]}</Tag>
+                <Tag tone={w.research_state === "deep_research" ? "accent" : "neutral"}>{pending.has(w.symbol) && !data.research[w.symbol] ? "待研究" : STATE_LABEL[w.research_state]}</Tag>
                 {data.research[w.symbol] ? (
                   <Tag tone="ok">已有研究卡</Tag>
                 ) : (
@@ -420,6 +446,9 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
                 )}
                 <span className="shrink-0 text-sm text-accent">打开 →</span>
               </button>
+              {pending.has(w.symbol) ? <button type="button" onClick={() => removePending(w.symbol)}
+                aria-label={`移出待研究 ${w.name}`} title="仅移出待研究列表，保留首次选择记录、已有研究卡和估值草稿"
+                className="mr-3 shrink-0 text-2xs text-text-muted hover:text-warn">移出待研究</button> : null}
             </li>
           ))}
         </ul>
@@ -430,6 +459,18 @@ export function Research({ route, navigate }: { route: Route; navigate: (route: 
       </p>
     </PageFrame>
   );
+}
+
+function ScreeningOrigin({ entry }: { entry: QueueEntry }) {
+  const c = entry.candidate;
+  return <Card className="mb-4 p-3.5">
+    <SectionHeader title="机会初筛 · 人工确认记录" hint={`${entry.active ? "待研究" : "已移出待研究"} · 确认于 ${formatDateTime(entry.addedAt)}`} />
+    <p className="text-sm text-text-secondary">{c.thesis}</p>
+    <p className="mt-2 text-2xs text-text-muted">初筛参考价 {fmtNum(c.price)} 元 · 数据日 {c.data_as_of} · PB {fmtNum(c.pb)} · PE(TTM) {fmtNum(c.pe_ttm)} · 总市值 {fmtAmount(c.total_cap)} 元</p>
+    <p className="mt-1 text-2xs text-text-muted">报告期 {c.financial_period ?? "UNKNOWN"} · 来源 {c.source} · 规则 {c.rule_version}</p>
+    <p className="mt-2 text-sm text-warn">{c.risk}</p>
+    <p className="mt-2 text-2xs text-text-muted">保留的是首次筛选时的信息，可能已过期；人工选择不构成软件投资建议，尚未生成深度研究结论。</p>
+  </Card>;
 }
 
 function ScenarioRow({ label, value }: { label: string; value: string | null }) {

@@ -670,6 +670,16 @@ def create_app(db_path: str | Path, token: str, *, stale_after_days: int = 4) ->
         data["build"] = research_snapshot.build_state()
         return data
 
+    @app.get("/api/research/opportunities")
+    def api_value_opportunities(
+        refresh: bool = Query(default=False), _: None = Depends(require_token)
+    ) -> dict[str, Any]:
+        # A finite in-memory scan requested by the opportunity page. No ledger,
+        # schema mutation or new bridge write path; auth runs before the worker.
+        from investment_os.research.scanner import SERVICE
+
+        return SERVICE.get(refresh=refresh)
+
     @app.get("/api/research/company/{symbol}")
     def api_research_company(
         symbol: str, _: None = Depends(require_token)
@@ -698,6 +708,16 @@ def create_app(db_path: str | Path, token: str, *, stale_after_days: int = 4) ->
                 name_hint = None
 
         panel = build_company_panel(code, name_hint=name_hint)
+        if panel["coverage"] != "COVERED":
+            # Most new screen selections are outside the small local PIT sample.
+            # There is no usable EPS to prefill; an unrelated quote request must
+            # not delay the explicit uncovered/unavailable facts response.
+            panel["price"] = {
+                "value": None,
+                "reason": "本地财务未覆盖；初筛参考价保留在人工确认记录，当前价可在行情页查看",
+                "notice": "盘中参考价，不进入正式估值。",
+            }
+            return panel
         try:
             snapshot = _QUOTE_SERVICE.snapshot([code])
         except Exception as exc:  # noqa: BLE001 - report, never fabricate a price

@@ -117,3 +117,13 @@ def test_quote_failure_does_not_hide_the_facts(tmp_path, monkeypatch, pit_db):
     assert payload["coverage"] == "COVERED"
     assert payload["price"]["value"] is None
     assert "报价服务不可用" in payload["price"]["reason"]
+
+
+def test_uncovered_candidate_does_not_wait_for_unused_quote(tmp_path, monkeypatch, pit_db):
+    service = _QuoteService()
+    client = _client(tmp_path, monkeypatch, pit_db, service)
+    response = client.get("/api/research/company/600100", headers={"x-investment-os-token": TOKEN})
+    assert response.status_code == 200
+    assert response.json()["coverage"] == "UNCOVERED"
+    assert response.json()["price"]["value"] is None
+    assert service.calls == []

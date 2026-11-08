@@ -1,241 +1,144 @@
-/**
- * 「机会雷达」— real cross-sectional candidates, not a recommendation engine.
- *
- * Every row is produced by the factor model in `investment_os/research/scanner.py` from
- * the same dataset the experiments use. The page states the coverage (which pool, which
- * date, how many were excluded) because a top-8 list without its denominator is
- * indistinguishable from a whole-market claim.
- */
-
-import { Fragment, useState } from "react";
+/** Existing opportunity page: value screens, explicit confirmation, existing research. */
+import { Fragment, useEffect, useState } from "react";
 import { AlertTriangle, ChevronDown, Radar, Search, ShieldAlert, Target } from "lucide-react";
 import { cn } from "../lib/cn";
 import { Card, EmptyState, SectionHeader, StatusBar, TableShell, Tag, Td, Th } from "../components/ui";
 import { PageFrame } from "../components/PageFrame";
-import { fmtAmount, fmtPct, useResearchBoard } from "../lib/useResearchBoard";
+import { fmtAmount, fmtNum } from "../lib/useResearchBoard";
+import { fetchValueBoard, type ValueBoard, type ValueCandidate } from "../api/research";
+import { enqueue, readQueue } from "../lib/researchQueue";
+import { useApp } from "../state/app";
 import type { Route } from "../router";
-import type { Candidate } from "../api/research";
 
-function ScoreBar({ score }: { score: number }) {
-  return (
-    <div className="flex items-center justify-end gap-1.5">
-      <div className="h-[5px] w-12 overflow-hidden rounded-full bg-surface-2">
-        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, score * 100)}%` }} />
-      </div>
-      <span className="w-9 text-right tabular-nums text-text">{score.toFixed(2)}</span>
-    </div>
-  );
-}
-
-function CandidateDetail({ row, navigate }: { row: Candidate; navigate: (route: Route) => void }) {
+function CandidateDetail({ row, navigate }: { row: ValueCandidate; navigate: (route: Route) => void }) {
   return (
     <div className="grid gap-3 border-t border-line bg-surface-2 px-4 py-3 lg:grid-cols-[1fr_1fr_auto]">
       <div>
         <div className="text-2xs uppercase tracking-[0.06em] text-text-muted">为什么入选</div>
         <p className="mt-1 text-sm text-text-secondary">{row.thesis}</p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {row.factors.map((f) => (
-            <span key={f.key} className="rounded border border-line bg-surface px-1.5 py-0.5 text-2xs text-text-secondary">
-              {f.label}{" "}
-              {f.value === null
-                ? "—"
-                : f.direction === "low_better"
-                  ? `${(f.value * 100).toFixed(1)}%`
-                  : f.value.toFixed(f.key === "amount_ratio" ? 2 : 3)}
-              {f.percentile !== undefined ? ` · 分位 ${(f.percentile * 100).toFixed(0)}%` : ""}
-            </span>
-          ))}
+        <div className="mt-2 flex flex-wrap gap-1.5 text-2xs text-text-secondary">
+          <span>归母净利润 {fmtAmount(row.parent_profit)} 元</span>
+          <span>经营现金流 {fmtAmount(row.operating_cashflow)} 元</span>
+          <span>报告期 {row.financial_period ?? "UNKNOWN"}（年初至今累计；年报为全年）</span>
+          <span>对照期 {row.prior_period ?? "UNKNOWN"}归母 {fmtAmount(row.prior_parent_profit)} 元</span>
         </div>
+        <p className="mt-2 text-2xs text-text-muted">归母公告 {row.profit_notice ?? "UNKNOWN"} · 现金流公告 {row.cashflow_notice ?? "UNKNOWN"}</p>
+        <p className="mt-1 text-2xs text-text-muted">来源：{row.source} · 行业 {row.industry} · 规则 {row.rule_version}</p>
       </div>
       <div>
         <div className="text-2xs uppercase tracking-[0.06em] text-text-muted">风险与失效</div>
         <p className="mt-1 text-sm text-text-secondary">{row.risk}</p>
-        <p className="mt-1.5 flex items-start gap-1 text-sm text-text-secondary">
-          <ShieldAlert size={13} className="mt-[3px] shrink-0 text-warn" />
-          失效条件：{row.invalidation}
-        </p>
-        <p className="mt-1.5 text-2xs text-text-muted">{row.catalyst_note}</p>
+        <p className="mt-1.5 flex items-start gap-1 text-sm text-text-secondary"><ShieldAlert size={13} className="mt-[3px] shrink-0 text-warn" />失效条件：{row.invalidation}</p>
       </div>
       <div className="flex flex-col items-start gap-2 lg:items-end">
-        <button
-          type="button"
-          onClick={() => navigate({ name: "research", symbol: row.symbol })}
-          className="inline-flex items-center gap-1 rounded-control border border-line bg-surface px-2.5 py-1.5 text-sm text-text transition-colors hover:border-accent-soft hover:text-accent"
-        >
+        <button type="button" onClick={() => navigate({ name: "research", symbol: row.symbol })}
+          className="inline-flex items-center gap-1 rounded-control border border-line bg-surface px-2.5 py-1.5 text-sm text-text hover:text-accent">
           <Search size={13} /> 打开研究卡
         </button>
-        <span className="text-2xs text-text-muted">数据日 {row.data_as_of}</span>
+        <span className="text-2xs text-text-muted">数据日 {row.data_as_of} · 行情 {row.quote_time}</span>
+        <span className="text-2xs text-text-muted">{row.tradable.note}</span>
       </div>
     </div>
   );
 }
 
 export function Opportunities({ navigate }: { navigate: (route: Route) => void }) {
-  const { board, loading, error } = useResearchBoard();
+  const { backendMode } = useApp();
+  const [board, setBoard] = useState<ValueBoard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
-  const candidates = board?.candidates;
-  const rows = candidates?.candidates ?? [];
-
-  if (loading) {
-    return (
-      <PageFrame eyebrow="研究 / 机会雷达" title="机会雷达" description="读取本机候选…">
-        <div className="h-40 animate-pulse rounded-card border border-line bg-surface-2" />
-      </PageFrame>
-    );
-  }
-
-  if (error || !board || board.status !== "READY" || !candidates?.available) {
-    return (
-      <PageFrame
-        eyebrow="研究 / 机会雷达"
-        title="机会雷达"
-        description="由真实因子与数据质量门产出候选；不是买入建议。"
-      >
-        <StatusBar tone="warn" title="本轮没有可用的候选数据">
-          {error ?? candidates?.reason ?? board?.message ?? "研究快照尚未生成"}
-        </StatusBar>
-        <Card className="mt-4 p-4 text-sm text-text-secondary">
-          <div className="mb-2 font-medium text-text">恢复步骤</div>
-          <ol className="list-decimal space-y-1 pl-4">
-            <li>确认桌面版正在运行（研究数据只在本机生成）。</li>
-            <li>等待页面顶部提示的构建完成；首次生成通常 30–60 秒。</li>
-            <li>
-              仍为空时，在终端运行 <code className="font-mono text-xs">python -m investment_os.cli research-build</code>{" "}
-              查看失败原因。
-            </li>
-          </ol>
-        </Card>
-      </PageFrame>
-    );
-  }
-
-  return (
-    <PageFrame
-      eyebrow="研究 / 机会雷达"
-      title="机会雷达"
-      description="按因子打分排序的研究候选；每条都带数据日期、触发理由、风险与失效条件。"
-      actions={
-        <div className="text-right text-2xs text-text-muted">
-          <div>数据日</div>
-          <div className="tabular-nums text-sm text-text">{candidates.as_of}</div>
-          <div className="mt-1">{candidates.coverage?.eligible} 只通过质量门</div>
-        </div>
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState("");
+  const [queue, setQueue] = useState(() => {
+    try { return { entries: readQueue(window.localStorage, backendMode), error: "" }; }
+    catch (e) { return { entries: [], error: e instanceof Error ? e.message : "无法读取本机待研究列表" }; }
+  });
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let tries = 0;
+    setBoard(null); setError(null); setSelected(new Set());
+    const load = async (refresh = false) => {
+      try {
+        const next = await fetchValueBoard(refresh, controller.signal);
+        if (controller.signal.aborted) return;
+        setBoard(next);
+        if (next.status === "BUILDING") {
+          if (++tries < 60) timer = window.setTimeout(() => void load(), 3000);
+          else setError("本轮数据核对超时，可稍后手动重试；这不代表没有机会");
+        }
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "筛选数据未连接");
       }
-    >
+    };
+    void load(attempt > 0);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [attempt]);
+  const rows = board?.status === "READY" ? board.candidates : [];
+  const coverage = board?.coverage;
+  const saved = new Set(queue.entries.filter(e => e.active).map(e => e.candidate.symbol));
+  const confirm = () => {
+    try {
+      const chosen = rows.filter(r => selected.has(r.symbol));
+      const entries = enqueue(window.localStorage, backendMode, chosen);
+      setQueue({ entries, error: "" });
+      setSelected(new Set());
+      setNotice(`已确认 ${chosen.length} 只，已保存到研究列表；重复确认保留首次筛选依据。`);
+    } catch (e) { setNotice(""); setError(e instanceof Error ? e.message : "本机存储失败，未确认保存"); }
+  };
+  return (
+    <PageFrame eyebrow="研究 / 机会雷达" title="机会雷达"
+      description="按资产折价、盈利与现金流、低关注线索筛选；每条带日期、理由、风险与失效条件。"
+      actions={<div className="text-right text-2xs text-text-muted"><div>数据日</div><div className="tabular-nums text-sm text-text">{board?.as_of ?? "—"}</div><div className="mt-1">{coverage?.tradable ?? "—"} 只核对有成交</div></div>}>
       <div className="mb-4">
-        <StatusBar tone="warn" title="候选不是买入建议" right={`${rows.length} 个候选`}>
-          {candidates.risk_note} 覆盖范围：{candidates.coverage?.coverage_note}
-        </StatusBar>
+        <StatusBar tone="warn" title="候选不是买入建议" right={`${rows.length} 个候选`}>{board?.risk_note ?? "系统初筛不替代人工研究。"} {coverage?.coverage_note}</StatusBar>
       </div>
-
-      {rows.length === 0 ? (
-        <EmptyState
-          icon={<Radar size={20} />}
-          title="今天没有通过质量门的候选"
-          hint={`股票池 ${candidates.coverage?.universe_size ?? 0} 只，其中 ${candidates.coverage?.excluded ?? 0} 只在因子计算阶段被排除。宁可空着，也不拿演示数据填充。`}
-        />
-      ) : (
+      {coverage ? <p className="mb-3 text-2xs leading-relaxed text-text-muted" data-testid="screen-coverage">
+        全市场总数 UNKNOWN · 源估值记录 {coverage.source_records} · 主数据已上市 {coverage.listed}（主数据日期 {coverage.master_as_of?.slice(0, 10) ?? "UNKNOWN"}） · 核对有成交 {coverage.tradable} · 估值可用 {coverage.valuation_covered} · 同期归母/现金流可用 {coverage.financial_covered} · 入选 {coverage.eligible} · 无触发 {coverage.no_signal} · 排除 {coverage.excluded}
+      </p> : null}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button type="button" disabled={!selected.size || !!queue.error} onClick={confirm}
+          className="rounded-control border border-line bg-surface px-3 py-1.5 text-sm text-text hover:text-accent disabled:opacity-40">确认加入研究（{selected.size}）</button>
+        <button type="button" onClick={() => navigate({ name: "research" })} className="text-sm text-accent">查看研究列表 →</button>
+        <button type="button" disabled={board?.status === "BUILDING" && !error} onClick={() => setAttempt(a => a + 1)}
+          className="ml-auto rounded-control border border-line px-2.5 py-1.5 text-sm text-text-secondary disabled:opacity-40">重新筛选</button>
+      </div>
+      {notice ? <p role="status" className="mb-3 text-sm text-text-secondary">{notice}</p> : null}
+      {error || queue.error ? <div role="alert" className="mb-3 text-sm text-warn">{error ?? queue.error}</div> : null}
+      {board?.status === "BUILDING" && !error || !board && !error ? (
+        <Card className="p-4 text-sm text-text-secondary">正在核对公开估值、成交与财报数据…</Card>
+      ) : board?.status === "FAILED" ? (
+        <StatusBar tone="warn" title="数据覆盖不足，不能判断是否有候选">{board.reason}</StatusBar>
+      ) : board?.status === "READY" && !rows.length ? (
+        <EmptyState icon={<Radar size={20} />} title={coverage?.tradable ? "当前可核对数据中没有触发初筛的股票" : "数据覆盖不足，无法完成本轮筛选"}
+          hint="请结合下方覆盖率和排除原因判断。未知和未连接不等于没有投资机会，候选数量不会补齐。" />
+      ) : rows.length ? (
         <Card className="overflow-hidden">
-          <div className="px-4 pt-3">
-            <SectionHeader title="候选名单" hint={candidates.coverage?.method} icon={<Target size={15} />} />
-          </div>
-          <div className="mt-2 overflow-x-auto">
-            <TableShell className="min-w-[940px]">
-              <thead>
-                <tr>
-                  <Th>#</Th>
-                  <Th>标的</Th>
-                  <Th align="right">评分</Th>
-                  <Th align="right">最新价</Th>
-                  <Th align="right">20日动量</Th>
-                  <Th align="right">20日波动</Th>
-                  <Th align="right">距 MA20</Th>
-                  <Th align="right">5日均额</Th>
-                  <Th>可交易性</Th>
-                  <Th>{null}</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <Fragment key={row.symbol}>
-                    <tr
-                      onClick={() => setOpen(open === row.symbol ? null : row.symbol)}
-                      className={cn(
-                        "cursor-pointer transition-colors hover:bg-hover",
-                        open === row.symbol && "bg-nav-selected",
-                      )}
-                    >
-                      <Td className="text-text-muted">{row.rank}</Td>
-                      <Td>
-                        <div className="font-medium text-text">{row.name}</div>
-                        <div className="font-mono text-2xs text-text-muted">{row.symbol}</div>
-                      </Td>
-                      <Td align="right">
-                        <ScoreBar score={row.score} />
-                      </Td>
-                      <Td align="right" className="tabular-nums">
-                        {row.price.toFixed(2)}
-                      </Td>
-                      <Td align="right">
-                        <span className={row.mom20 >= 0 ? "text-up" : "text-down"}>{fmtPct(row.mom20)}</span>
-                      </Td>
-                      <Td align="right" className="tabular-nums text-text-secondary">
-                        {fmtPct(row.vol20)}
-                      </Td>
-                      <Td align="right" className="tabular-nums text-text-secondary">
-                        {fmtPct(row.ma20_gap)}
-                      </Td>
-                      <Td align="right" className="tabular-nums text-text-secondary">
-                        {fmtAmount(row.amount_5d)}
-                      </Td>
-                      <Td>
-                        <Tag tone={row.suspended ? "warn" : "neutral"}>{row.tradable.status}</Tag>
-                      </Td>
-                      <Td align="right">
-                        <ChevronDown
-                          size={14}
-                          className={cn("text-text-muted transition-transform", open === row.symbol && "rotate-180")}
-                        />
-                      </Td>
-                    </tr>
-                    {open === row.symbol ? (
-                      <tr>
-                        <td colSpan={10} className="p-0">
-                          <CandidateDetail row={row} navigate={navigate} />
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
-                ))}
-              </tbody>
-            </TableShell>
-          </div>
+          <div className="px-4 pt-3"><SectionHeader title="候选名单" hint="按独立线索数排序，同分按代码；不预测收益" icon={<Target size={15} />} /></div>
+          <div className="mt-2 overflow-x-auto"><TableShell className="min-w-[940px]">
+            <thead><tr><Th>选择</Th><Th>标的</Th><Th align="right">线索数</Th><Th align="right">参考价</Th><Th align="right">PB</Th><Th align="right">PE(TTM)</Th><Th align="right">总市值</Th><Th align="right">当日成交额</Th><Th>数据与风险</Th><Th>{null}</Th></tr></thead>
+            <tbody>{rows.map(row => <Fragment key={row.symbol}>
+              <tr onClick={() => setOpen(open === row.symbol ? null : row.symbol)} className={cn("cursor-pointer transition-colors hover:bg-hover", open === row.symbol && "bg-nav-selected")}>
+                <Td><input type="checkbox" aria-label={`选择 ${row.name} ${row.symbol}`} checked={selected.has(row.symbol)}
+                  onClick={e => e.stopPropagation()} onChange={e => setSelected(prev => { const next = new Set(prev); if (e.target.checked) next.add(row.symbol); else next.delete(row.symbol); return next; })} />{saved.has(row.symbol) ? <span className="ml-1 text-2xs text-text-muted">已加入</span> : null}</Td>
+                <Td><div className="font-medium text-text">{row.name}</div><div className="font-mono text-2xs text-text-muted">{row.symbol}</div></Td>
+                <Td align="right">{row.signals.length}</Td><Td align="right" className="tabular-nums">{fmtNum(row.price)}</Td>
+                <Td align="right">{fmtNum(row.pb)}</Td><Td align="right">{fmtNum(row.pe_ttm)}</Td>
+                <Td align="right">{fmtAmount(row.total_cap)}</Td><Td align="right">{fmtAmount(row.amount)}</Td>
+                <Td><Tag tone={row.quality === "价值陷阱风险" ? "warn" : "neutral"}>{row.quality}</Tag><div className="mt-1 max-w-[200px] truncate text-2xs text-text-muted" title={row.thesis}>{row.thesis}</div></Td>
+                <Td align="right"><ChevronDown size={14} className={cn("text-text-muted transition-transform", open === row.symbol && "rotate-180")} /></Td>
+              </tr>
+              {open === row.symbol ? <tr><td colSpan={10} className="p-0"><CandidateDetail row={row} navigate={navigate} /></td></tr> : null}
+            </Fragment>)}</tbody>
+          </TableShell></div>
         </Card>
-      )}
-
+      ) : null}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card className="p-4">
-          <SectionHeader title="打分方法" hint="固定权重，可复算" />
-          <p className="mt-1 text-sm text-text-secondary">{candidates.coverage?.method}</p>
-          <p className="mt-2 text-2xs leading-relaxed text-text-muted">
-            冷启动或数据不足时，候选表会空着并给出缺项说明，不用演示数据填充。候选进入研究卡后仍需人工补基本面与事件证据。
-          </p>
-        </Card>
-        <Card className="p-4">
-          <SectionHeader
-            title="因子计算阶段排除"
-            hint={`${candidates.coverage?.excluded ?? 0} 只；数据集已先通过质量门`}
-            icon={<AlertTriangle size={15} />}
-          />
-          <div className="mt-2 space-y-1">
-            {(candidates.coverage?.excluded_sample ?? []).slice(0, 6).map((item) => (
-              <div key={item.symbol} className="flex items-baseline justify-between gap-2 text-sm">
-                <span className="font-mono text-2xs text-text-muted">{item.symbol}</span>
-                <span className="min-w-0 flex-1 truncate text-right text-text-secondary">{item.reason}</span>
-              </div>
-            ))}
-            {!candidates.coverage?.excluded ? <p className="text-sm text-text-muted">本次没有标的不合格。</p> : null}
-          </div>
+        <Card className="p-4"><SectionHeader title="筛选方法" hint="可解释规则，可复算" /><p className="mt-1 text-sm text-text-secondary">{coverage?.method ?? "资产折价 / 盈利与现金流 / 低关注线索，任一成立进入人工核查。"}</p><p className="mt-2 text-2xs leading-relaxed text-text-muted">PB：价格/最新净资产；PE(TTM)：价格/滚动全年盈利，均为供应商口径。行业模型不适用时不套用；ST与低流动性不自动加分。保存的是人工选择与初筛快照，不生成深度研究结论。</p></Card>
+        <Card className="p-4"><SectionHeader title="排除与缺失" hint={`${coverage?.excluded ?? "—"} 只排除`} icon={<AlertTriangle size={15} />} />
+          <div className="mt-2 space-y-1 text-sm text-text-secondary">{Object.entries(coverage?.excluded_reasons ?? {}).map(([reason, count]) => <div key={reason} className="flex justify-between gap-2"><span>{reason}</span><span>{count}</span></div>)}</div>
+          {(coverage?.source_errors ?? []).map((text, i) => <p key={i} className="mt-2 text-2xs text-warn">{text}</p>)}
         </Card>
       </div>
     </PageFrame>

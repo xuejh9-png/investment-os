@@ -163,6 +163,41 @@ export interface CandidateBoard {
   risk_note?: string;
 }
 
+export interface ValueCandidate {
+  symbol: string; name: string; rank: number; score: number;
+  price: number; data_as_of: string; quote_time: string; source: string;
+  pb: number | null; pe_ttm: number | null; total_cap: number | null;
+  turnover: number | null; amount: number | null; industry: string;
+  parent_profit: number | null; operating_cashflow: number | null;
+  prior_parent_profit: number | null; financial_period: string | null;
+  prior_period: string | null; profit_notice: string | null; cashflow_notice: string | null;
+  quality: string; signals: string[]; thesis: string; risk: string; invalidation: string;
+  tradable: { status: string; note: string }; rule_version: string; is_demo: boolean;
+}
+
+export interface ValueBoard {
+  status: "BUILDING" | "READY" | "FAILED";
+  available: boolean; reason?: string; as_of?: string; computed_at?: string;
+  rule_version?: string; risk_note?: string; candidates: ValueCandidate[];
+  coverage?: {
+    market_total: number | null; source_records: number; universe_size: number; listed: number;
+    tradable: number; financial_covered: number; valuation_covered: number;
+    eligible: number; no_signal: number; excluded: number; master_as_of: string | null;
+    excluded_reasons: Record<string, number>; excluded_sample: { symbol: string; reason: string }[];
+    method: string; coverage_note: string; source_errors: string[];
+  };
+}
+
+export async function fetchValueBoard(refresh = false, signal?: AbortSignal): Promise<ValueBoard> {
+  const { mode, config } = resolveBridge();
+  if (mode !== "live_backend" || !config) throw new BridgeError("机会筛选需要桌面本地服务；当前未连接真实数据");
+  const response = await fetch(`${config.baseUrl}/api/research/opportunities?refresh=${refresh}`, {
+    headers: { "x-investment-os-token": config.token }, signal,
+  });
+  if (!response.ok) throw new BridgeError(`机会筛选读取失败（HTTP ${response.status}）`, response.status);
+  return await response.json() as ValueBoard;
+}
+
 export interface ResearchBoard {
   status: "READY" | "NOT_READY" | "EMPTY";
   built_at?: string;

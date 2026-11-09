@@ -24,6 +24,8 @@ design-brief-desktop/
 # 前端依赖与本地缓存
 frontend/node_modules/
 frontend/.vite/
+# Vite executes a temporary bundled config during build; it is not source dirt.
+frontend/vite.config.ts.timestamp-*.mjs
 # Playwright 中间产物
 frontend/test-results/
 frontend/playwright-report/

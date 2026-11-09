@@ -54,9 +54,9 @@ html = html.replace(
 html = html.replace(/<link\b[^>]*\brel="modulepreload"[^>]*>\s*/g, "");
 
 const banner = `<!--
-  Investment OS v3 · 高保真前端原型（PR-1 / PR-2）
+  Investment OS · 本地投资研究工作台
   单文件构建产物：JS 与 CSS 已内联，可在 macOS 上直接双击通过 file:// 打开。
-  界面内所有数值均为设计演示数据，未连接任何真实券商或数据库。
+  桌面版连接本机数据服务；独立打开 HTML 为设计演示模式，以界面来源标识为准。
   由 frontend/ 构建生成 —— 请勿手工编辑本文件；改动请改 frontend/src 后重新构建。
 -->
 `;

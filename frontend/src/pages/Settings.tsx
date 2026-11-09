@@ -13,6 +13,7 @@ import { formatDateTime, EM_DASH, UNKNOWN } from "../lib/format";
 import { Card, SectionHeader, StatusBar, Tag, ProvenanceChip } from "../components/ui";
 import { PageFrame } from "../components/PageFrame";
 import type { JobState } from "../types";
+import { BUILD_INFO } from "../lib/buildInfo";
 
 type SectionKey = "connections" | "sources" | "schedule" | "ai" | "data" | "diagnostics";
 
@@ -60,6 +61,15 @@ export function Settings() {
           </StatusBar>
         )}
       </div>
+
+      <Card className="mb-4 p-3.5">
+        <SectionHeader title={`Investment OS ${BUILD_INFO.productVersion}`} hint={BUILD_INFO.productVersion.endsWith("-dev") ? "开发验证版 · 待负责人验收" : "正式版本"} />
+        <dl className="grid gap-2 text-sm text-text-secondary md:grid-cols-3" data-testid="build-info">
+          <div><dt className="text-2xs text-text-muted">产品版本</dt><dd>{BUILD_INFO.version}</dd></div>
+          <div><dt className="text-2xs text-text-muted">源码提交</dt><dd className="break-all font-mono text-2xs">{BUILD_INFO.commit}{BUILD_INFO.dirty ? "（含未提交修改）" : ""}</dd></div>
+          <div><dt className="text-2xs text-text-muted">构建时间</dt><dd>{formatDateTime(BUILD_INFO.builtAt)}</dd></div>
+        </dl>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="设置分区" className="flex flex-col gap-[3px]">

@@ -13,7 +13,6 @@ import type { Route } from "../router";
 import { Holdings } from "../pages/Holdings";
 import { Market } from "../pages/Market";
 import { Opportunities } from "../pages/Opportunities";
-import { Quant } from "../pages/Quant";
 import { Quotes } from "../pages/Quotes";
 import { Research } from "../pages/Research";
 import { Review } from "../pages/Review";
@@ -65,8 +64,6 @@ function PageContent({ route, navigate }: { route: Route; navigate: (route: Rout
       return <Quotes />;
     case "market":
       return <Market />;
-    case "quant":
-      return <Quant />;
     case "research":
       return <Research route={route} navigate={navigate} />;
     case "opportunities":

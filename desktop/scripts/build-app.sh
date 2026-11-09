@@ -9,7 +9,9 @@ export PATH="$HOME/.cargo/bin:$PATH"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUNDLE="$ROOT/desktop/src-tauri/target/release/bundle"
 APP="$BUNDLE/macos/Investment OS.app"
-DMG_OUT="$BUNDLE/dmg/Investment OS_0.1.0_aarch64.dmg"
+PRODUCT_VERSION="$(node "$ROOT/frontend/scripts/version.mjs" --semver)"
+node "$ROOT/frontend/scripts/version.mjs" --check
+DMG_OUT="$BUNDLE/dmg/Investment OS_${PRODUCT_VERSION}_aarch64.dmg"
 
 echo "==> 1/4 building React UI (frontend/dist)"
 cd "$ROOT/frontend"

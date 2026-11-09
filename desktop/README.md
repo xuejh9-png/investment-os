@@ -151,6 +151,12 @@ cd desktop && npx tauri build         # 3. 打包 .app / .dmg
 rm -rf ~/Library/Application\ Support/com.investmentos.desktop
 ```
 
+## 2.0 版本定位
+
+唯一版本源为根目录 `pyproject.toml`。开发版 Python 使用 `2.0.0.dev0`，前端/Tauri/Rust 使用等价的 `2.0.0-dev.0`；产品显示 `2.0-dev`。运行 `node frontend/scripts/version.mjs --write` 同步派生配置，`--check` 验证。正式版须负责人验收后再改版本源并重新构建，不能只换界面文案。
+
+真实 App 的「连接与设置」显示构建源码 SHA、构建时间与未提交修改标记。构建前应提交源码并保持工作区干净；构建产物与交接记录可在后续提交，报告中的构建 SHA 指向实际参与编译的源码提交。仍沿用桌面唯一 `Investment OS.app`，应用标识和 WebView 存储位置不变。
+
 ## 出问题先看哪
 
 | 现象 | 先查 |

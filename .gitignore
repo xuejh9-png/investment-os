@@ -34,4 +34,6 @@ desktop/src-tauri/gen/
 desktop/build/
 # 冻结的 Python Sidecar（由 desktop/scripts/build-sidecar.sh 生成，不入库）
 desktop/src-tauri/binaries/
+# 本机验收包含账本指纹、研究选择和原生截图，仅本地保留
+artifacts/2.0-acceptance/
 

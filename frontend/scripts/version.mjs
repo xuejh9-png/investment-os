@@ -53,7 +53,8 @@ export function buildInfo() {
     version: VERSION.semver,
     commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
     builtAt: new Date().toISOString(),
-    dirty: execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).trim().length > 0,
+    // dist is the output being replaced, not an uncommitted source change.
+    dirty: execFileSync("git", ["status", "--porcelain", "--untracked-files=all", "--", ".", ":(exclude)frontend/dist"], { cwd: root, encoding: "utf8" }).trim().length > 0,
   };
 }
 

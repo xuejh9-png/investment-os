@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
 
             existing = research_snapshot.load_snapshot()
             if existing is None or existing.get("stale"):
-                research_snapshot.build_in_background()
+                research_snapshot.build_in_background(include_experiments=False)
         except Exception as exc:  # research must never block the ledger bridge
             print(f"research snapshot skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
 

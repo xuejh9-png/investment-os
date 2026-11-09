@@ -64,8 +64,9 @@ def build_snapshot(
     refresh_prices: bool = True,
     refresh_universe: bool = True,
     store: ResearchStore | None = None,
+    include_experiments: bool = False,
 ) -> dict:
-    """Full research refresh. Long (tens of seconds); call it from a worker thread."""
+    """Refresh market data; historical experiments require an explicit opt-in."""
     store = store or ResearchStore()
 
     def step(name: str) -> None:
@@ -83,8 +84,10 @@ def build_snapshot(
     step("计算市场状态")
     market = lab.market_state(store)
 
-    step("运行策略实验")
-    reports = lab.run_battery(store=store, dataset=dataset, top_k=top_k, persist=True)
+    reports = []
+    if include_experiments:
+        step("运行策略实验")
+        reports = lab.run_battery(store=store, dataset=dataset, top_k=top_k, persist=True)
 
     step("计算机会候选")
     candidates = scanner.compute_candidates(store=store, dataset=dataset, top_n=8, persist=True)
@@ -126,12 +129,13 @@ def build_snapshot(
         },
         "market": market,
         "experiments": experiments,
+        "experiments_enabled": include_experiments,
         "comparison": lab.comparison_table(reports),
         "candidates": candidates,
         "bias_note": (
-            "股票池按构建当日成交额选出，含幸存者与选择偏差；"
-            "回测用今天的活跃股回看过去，绝对收益不可外推。"
-            "判断策略是否有用，请看「相对同池等权」而不是相对沪深300。"
+            "股票池按构建当日成交额选出，含幸存者与选择偏差。"
+            + ("回测用今天的活跃股回看过去，绝对收益不可外推。" if include_experiments else
+               "仅用于市场状态观察；未运行策略实验。机会初筛使用独立的全量估值源。")
         ),
         "source_note": "腾讯财经公开网页接口（准实时/延迟），非交易所行情；历史为前复权日线。",
     }

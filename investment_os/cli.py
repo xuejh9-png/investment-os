@@ -26,7 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     daily.add_argument("--force", action="store_true", help="跳过 15:10/交易日 门槛（仍拒绝非当日行情）")
     daily.add_argument("--symbol", action="append", dest="symbols", help="只刷新指定代码，可重复")
     sub.add_parser("scan-risks")
-    research = sub.add_parser("research-build", help="构建研究数据集、市场状态、策略实验与候选")
+    research = sub.add_parser("research-build", help="构建研究数据集、市场状态与机会候选（不运行量化实验）")
     research.add_argument("--top", type=int, default=400, help="股票池大小（按当日成交额）")
     research.add_argument("--positions", type=int, default=15, help="每个策略持仓数")
     research.add_argument("--no-refresh", action="store_true", help="复用已下载日线，不重新抓取")

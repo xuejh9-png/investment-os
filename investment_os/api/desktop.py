@@ -24,6 +24,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from investment_os import __version__
 from investment_os.data.intraday import QuoteService
 from investment_os.portfolio.calculator import calculate_portfolio
 from investment_os.storage.quote_quality import (
@@ -572,7 +573,7 @@ def create_app(db_path: str | Path, token: str, *, stale_after_days: int = 4) ->
     def health(_: None = Depends(require_token)) -> dict[str, Any]:
         return {
             "status": "ok" if state["db_ok"] else "degraded",
-            "version": "0.1.0",
+            "version": __version__,
             "pid": state["pid"],
             "started_at": state["started_at"],
             "db_readable": state["db_ok"],

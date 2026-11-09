@@ -465,6 +465,7 @@ function ScreeningOrigin({ entry }: { entry: QueueEntry }) {
   const c = entry.candidate;
   return <Card className="mb-4 p-3.5">
     <SectionHeader title="机会初筛 · 人工确认记录" hint={`${entry.active ? "待研究" : "已移出待研究"} · 确认于 ${formatDateTime(entry.addedAt)}`} />
+    {c.priority_reason ? <p className="mb-2 text-sm text-text-secondary">{c.priority_reason}</p> : null}
     <p className="text-sm text-text-secondary">{c.thesis}</p>
     <p className="mt-2 text-2xs text-text-muted">初筛参考价 {fmtNum(c.price)} 元 · 数据日 {c.data_as_of} · PB {fmtNum(c.pb)} · PE(TTM) {fmtNum(c.pe_ttm)} · 总市值 {fmtAmount(c.total_cap)} 元</p>
     <p className="mt-1 text-2xs text-text-muted">报告期 {c.financial_period ?? "UNKNOWN"} · 来源 {c.source} · 规则 {c.rule_version}</p>

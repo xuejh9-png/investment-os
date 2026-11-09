@@ -173,6 +173,8 @@ export interface ValueCandidate {
   prior_period: string | null; profit_notice: string | null; cashflow_notice: string | null;
   quality: string; signals: string[]; thesis: string; risk: string; invalidation: string;
   tradable: { status: string; note: string }; rule_version: string; is_demo: boolean;
+  priority_reason?: string;
+  priority_evidence?: { cash_coverage: number; valuation_distance: number };
 }
 
 export interface ValueBoard {
@@ -185,6 +187,9 @@ export interface ValueBoard {
     eligible: number; no_signal: number; excluded: number; master_as_of: string | null;
     excluded_reasons: Record<string, number>; excluded_sample: { symbol: string; reason: string }[];
     method: string; coverage_note: string; source_errors: string[];
+    priority_eligible: number; priority_rejected: number; displayed: number; deferred: number;
+    priority_limit: number; priority_method: string;
+    priority_rejected_reasons: Record<string, number>; priority_missing_fields: Record<string, number>;
   };
 }
 
@@ -195,7 +200,12 @@ export async function fetchValueBoard(refresh = false, signal?: AbortSignal): Pr
     headers: { "x-investment-os-token": config.token }, signal,
   });
   if (!response.ok) throw new BridgeError(`机会筛选读取失败（HTTP ${response.status}）`, response.status);
-  return await response.json() as ValueBoard;
+  const board = await response.json() as ValueBoard;
+  if (board.status === "READY" && (board.coverage?.priority_limit !== 10 ||
+    board.candidates.length > 10 || board.candidates.some(row => !row.priority_reason))) {
+    throw new BridgeError("筛选服务尚未提供新版质量核对结果，请退出并重新打开新版桌面软件后重试");
+  }
+  return board;
 }
 
 export interface ResearchBoard {

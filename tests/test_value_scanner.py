@@ -203,3 +203,92 @@ def test_negative_equity_is_warned_even_when_small_cap_signal_fires():
     q = replace(q,turnover_rate=.2)
     row = run(v,q,s,p,old,c)['candidates'][0]
     assert row['quality'] == '价值陷阱风险' and '非正PB不适用' in row['risk']
+
+
+def priority_board(count=1):
+    board = run(*inputs())
+    base = board['candidates'][0]
+    board['candidates'] = [dict(base, symbol=f'{600100+i:06d}', pb=.5+i/100) for i in range(count)]
+    board['coverage'].update(eligible=count, tradable=count, source_records=count)
+    return board
+
+
+@pytest.mark.parametrize('count', [0, 1, 10, 11, 30])
+def test_priority_limits_after_quality_gate_and_preserves_denominators(count):
+    board = priority_board(count)
+    result = scanner.prioritize_board(board)
+    coverage = result['coverage']
+    assert len(result['candidates']) == min(count, 10)
+    assert coverage['eligible'] == coverage['priority_eligible'] + coverage['priority_rejected']
+    assert coverage['priority_eligible'] == coverage['displayed'] + coverage['deferred']
+    assert coverage['eligible'] == count
+    assert len(board['candidates']) == count  # no mutation of raw diagnostics
+    assert all('priority_reason' in r and r['rank'] == i for i, r in enumerate(result['candidates'], 1))
+
+
+@pytest.mark.parametrize('changes,reason', [
+    ({'name': 'ST测试'}, '明确风险'),
+    ({'quality': '价值陷阱风险'}, '明确风险'),
+    ({'industry': '银行'}, '不适用'),
+    ({'industry': '半导体'}, '不适用'),
+    ({'industry': 'UNKNOWN'}, '行业未知'),
+    ({'parent_profit': None}, '字段缺失'),
+    ({'prior_parent_profit': None}, '字段缺失'),
+    ({'operating_cashflow': float('nan')}, '字段缺失'),
+    ({'pb': None}, '字段缺失'),
+    ({'pe_ttm': -2}, '非正'),
+    ({'prior_parent_profit': -2}, '非正'),
+    ({'operating_cashflow': 79}, '支撑不足'),
+    ({'parent_profit': 1e-300, 'operating_cashflow': 1e300}, '比率无效'),
+    ({'amount': scanner.MIN_AMOUNT_CNY-1}, '成交过低'),
+    ({'pb': 2, 'pe_ttm': 20}, '缺少本轮估值依据'),
+])
+def test_priority_refuses_weak_evidence_without_padding(changes, reason):
+    board = priority_board()
+    board['candidates'][0].update(changes)
+    result = scanner.prioritize_board(board)
+    assert result['candidates'] == []
+    assert result['coverage']['priority_rejected'] == 1
+    assert any(reason in r for r in result['coverage']['priority_rejected_reasons'])
+    json.dumps(result, allow_nan=False)  # rejected nonfinite inputs cannot leak into UI
+
+
+def test_priority_does_not_use_signal_count_or_extreme_cashflow_to_win():
+    board = priority_board(12)
+    rows = board['candidates']
+    rows[0].update(pb=.01, pe_ttm=1000, signals=['a', 'b', 'c'])
+    rows[1].update(pb=.8, pe_ttm=12, operating_cashflow=100)
+    rows[2].update(pb=.9, pe_ttm=13, operating_cashflow=10000)
+    rows[3].update(pb=.001, pe_ttm=1, parent_profit=None)
+    result = scanner.prioritize_board(board)
+    symbols = [r['symbol'] for r in result['candidates']]
+    assert rows[3]['symbol'] not in symbols  # missing evidence never gets a place
+    assert rows[0]['symbol'] not in symbols  # cheap PB/three signals cannot hide high PE
+    assert symbols.index(rows[1]['symbol']) < symbols.index(rows[2]['symbol'])
+    reversed_board = dict(board, candidates=list(reversed(rows)))
+    assert [r['symbol'] for r in scanner.prioritize_board(reversed_board)['candidates']] == symbols
+
+
+def test_priority_keeps_independent_valuation_paths_but_requires_cash_support():
+    for pb, pe in ((.7, 20), (2, 10)):
+        board = priority_board()
+        board['candidates'][0].update(pb=pb, pe_ttm=pe)
+        assert len(scanner.prioritize_board(board)['candidates']) == 1
+    board['candidates'][0].update(parent_profit=None, operating_cashflow=None)
+    coverage = scanner.prioritize_board(board)['coverage']
+    assert coverage['priority_rejected'] == 1
+    assert coverage['priority_missing_fields'] == {'parent_profit': 1, 'operating_cashflow': 1}
+
+
+def test_build_value_board_applies_priority_after_public_scan(monkeypatch):
+    v, q, s, p, old, c = inputs()
+    monkeypatch.setattr(scanner, 'read_securities', lambda path: [s])
+    monkeypatch.setattr(scanner.feed, 'batch_quotes', lambda *a, **k: {q.symbol: q})
+    def source(report, columns, condition):
+        if report == 'RPT_VALUEANALYSIS_DET': return [v]
+        if report == 'RPT_DMSK_FN_CASHFLOW': return [c]
+        return [old] if str(PRIOR) in condition else [p]
+    monkeypatch.setattr(scanner, 'market_rows', source)
+    result = scanner.build_value_board(today=TODAY)
+    assert result['coverage']['priority_limit'] == 10
+    assert result['candidates'][0]['priority_reason']

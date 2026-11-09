@@ -22,7 +22,8 @@ from investment_os.research import feed
 from investment_os.research.paths import pit_db_path
 
 CN = ZoneInfo("Asia/Shanghai")
-RULE_VERSION = "value-screen-1"
+RULE_VERSION = "value-screen-2"
+PRIORITY_LIMIT = 10
 MAX_QUOTE_AGE_DAYS = 4
 MAX_REPORT_AGE_DAYS = 200
 PB_CEILING = 1.0
@@ -31,7 +32,8 @@ SMALL_CAP_CNY = 5e9
 LOW_TURNOVER_PCT = 1.0
 MIN_AMOUNT_CNY = 1e6
 SOURCE = "东方财富数据中心（供应商口径，未经财报原文逐项核验）"
-METHOD = "任一线索：0<PB≤1；或0<PE(TTM)≤15且两期盈利为正、同报告期经营现金流/归母利润≥0.8；或总市值≤50亿元且换手≤1%。成交额<100万元不作低关注利好。排序按线索数，不预测收益。"
+METHOD = "初筛任一线索：0<PB≤1；或0<PE(TTM)≤15且两期盈利为正、同报告期经营现金流/归母利润≥0.8；或总市值≤50亿元且换手≤1%。成交额<100万元不作低关注利好。初筛数量不等于优先展示数量，不预测收益。"
+PRIORITY_METHOD = "优先列表最多10只：先排除ST/亏损等明确风险、财务/估值缺失、行业模型不适用、现金支撑不足、成交额<100万元和仅低关注无估值依据。余者先按现金覆盖min(经营现金流/归母,1)降序，再按max(PB/1,PE/15)升序（两种估值中较弱的一项），再按两项之和、成交额降序、代码排序。现金覆盖超过1不继续加分。仅为可复算的研究顺序，非收益模型；资产质量、负债和关联交易仍待人工核实。"
 _URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 
 
@@ -216,6 +218,70 @@ def screen_rows(valuations, quotes, securities, profits, prior_profits, cashflow
                               method=METHOD, source_errors=list(source_errors)))
 
 
+def prioritize_board(board):
+    """Apply evidence/risk gates before limiting; preserve full-screen denominators.
+
+    The raw OR screen remains broad. Only comparable, financially supported rows
+    reach this conservative manual-review shortlist. Counts partition raw matches;
+    missing-field counts can overlap and are explicitly separate.
+    """
+    board = copy.deepcopy(board)
+    rejected, missing, eligible = Counter(), Counter(), []
+    for row in board["candidates"]:
+        fields = {key: number(row.get(key)) for key in (
+            "pb", "pe_ttm", "total_cap", "parent_profit", "prior_parent_profit",
+            "operating_cashflow", "amount")}
+        for key, value in fields.items():
+            if value is None:
+                missing[key] += 1
+        industry = row.get("industry", "UNKNOWN")
+        reason = None
+        if row["quality"] == "价值陷阱风险" or "ST" in row["name"].upper():
+            reason = "ST、亏损或现金流等明确风险"
+        elif industry == "UNKNOWN" or any(x in industry for x in ("银行", "保险", "证券", "金融", "半导体", "软件", "生物", "医药", "医疗")):
+            reason = "行业未知或优先比较模型不适用，需人工研究"
+        elif any(v is None for v in fields.values()):
+            reason = "优先比较所需财务或估值字段缺失"
+        elif any(fields[k] <= 0 for k in ("pb", "pe_ttm", "total_cap", "parent_profit", "prior_parent_profit")):
+            reason = "盈利、净资产或估值口径非正"
+        elif number(fields["operating_cashflow"] / fields["parent_profit"]) is None:
+            reason = "现金流与利润比率无效，口径需核实"
+        elif fields["operating_cashflow"] / fields["parent_profit"] < .8:
+            reason = "同报告期现金流对盈利支撑不足"
+        elif fields["amount"] < MIN_AMOUNT_CNY:
+            reason = "成交过低，退出风险较高"
+        elif fields["pb"] > PB_CEILING and fields["pe_ttm"] > PE_CEILING:
+            reason = "仅低关注线索，缺少本轮估值依据"
+        if reason:
+            rejected[reason] += 1
+            continue
+        cash_cover = fields["operating_cashflow"] / fields["parent_profit"]
+        valuation_distance = max(fields["pb"] / PB_CEILING, fields["pe_ttm"] / PE_CEILING)
+        row["priority_evidence"] = dict(cash_coverage=cash_cover, valuation_distance=valuation_distance)
+        eligible.append(row)
+    eligible.sort(key=lambda r: (
+        -min(r["priority_evidence"]["cash_coverage"], 1),
+        r["priority_evidence"]["valuation_distance"],
+        r["pb"] / PB_CEILING + r["pe_ttm"] / PE_CEILING,
+        -r["amount"], r["symbol"]))
+    selected = eligible[:PRIORITY_LIMIT]
+    for rank, row in enumerate(selected, 1):
+        evidence = row["priority_evidence"]
+        row["rank"] = rank
+        row["priority_reason"] = (
+            f"研究顺序{rank}/{len(eligible)}：两期归母为正、同报告期现金流/归母"
+            f"{evidence['cash_coverage']:.2f}；PB {row['pb']:.2f}、PE {row['pe_ttm']:.2f}，"
+            f"综合估值距离{evidence['valuation_distance']:.3f}；成交额达到本轮门槛。"
+            "通过已接通字段的质量门，不表示净资产质量、负债或治理风险已经核实；"
+            "卖压来源/原因未证实，不判断爆仓。")
+    board["candidates"] = selected
+    board["coverage"].update(priority_eligible=len(eligible), priority_rejected=sum(rejected.values()),
+        priority_rejected_reasons=dict(rejected), priority_missing_fields=dict(missing),
+        displayed=len(selected), deferred=max(0, len(eligible) - PRIORITY_LIMIT),
+        priority_limit=PRIORITY_LIMIT, priority_method=PRIORITY_METHOD)
+    return board
+
+
 def build_value_board(*, today=None, db_path=None):
     today = today or datetime.now(CN).date()
     securities = read_securities(Path(db_path) if db_path else pit_db_path())
@@ -245,8 +311,8 @@ def build_value_board(*, today=None, db_path=None):
     profits = disclosures("RPT_LICO_FN_CPD", cols, period, "REPORTDATE")
     prior = disclosures("RPT_LICO_FN_CPD", cols, prior_period, "REPORTDATE")
     cash = disclosures("RPT_DMSK_FN_CASHFLOW", "SECURITY_CODE,REPORT_DATE,NOTICE_DATE,NETCASH_OPERATE", period, "REPORT_DATE")
-    return screen_rows(valuations, quotes, securities, profits, prior, cash,
-                       today=today, period=period, prior_period=prior_period, source_errors=source_errors)
+    return prioritize_board(screen_rows(valuations, quotes, securities, profits, prior, cash,
+                       today=today, period=period, prior_period=prior_period, source_errors=source_errors))
 
 
 class ScannerService:

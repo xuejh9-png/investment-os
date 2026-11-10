@@ -12,6 +12,16 @@ import type { Route } from "../router";
 
 const fieldLabels: Record<string, string> = { pb: "PB", pe_ttm: "PE(TTM)", total_cap: "总市值", parent_profit: "本期归母", prior_parent_profit: "对照期归母", operating_cashflow: "同期经营现金流", amount: "成交额" };
 
+/** 任务书 §1 的三类方向 + 三个「只展示不排序」的标记。 */
+const classLabels: Record<string, string> = {
+  A: "A 折价", C: "C 合理估值成长", B: "B 周期待确认", G: "增速异常", M: "模型不适用", X: "风险",
+};
+const statusLabels: Record<string, string> = {
+  WATCH_EARLY: "低位待研究", NEEDS_CONFIRMATION: "待证实", VALUE_TRAP_RISK: "价值陷阱风险",
+  INSUFFICIENT_EVIDENCE: "证据不足", RUN_UP_REASSESS: "反弹后重估", NO_BUY: "不买入",
+};
+const pct = (value?: number | null) => (value == null ? "UNKNOWN" : `${value >= 0 ? "+" : ""}${(value * 100).toFixed(1)}%`);
+
 const triggerLabels: Record<string, string> = { auto: "自动", catchup: "补扫", manual: "手动", page: "打开页面" };
 
 /** "2026-11-10T19:00:05+08:00" → "11-10 19:00"; the schedule is always Shanghai time. */
@@ -41,11 +51,13 @@ function CandidateDetail({ row, navigate }: { row: ValueCandidate; navigate: (ro
         <div className="mt-2 flex flex-wrap gap-1.5 text-2xs text-text-secondary">
           <span>归母净利润 {fmtAmount(row.parent_profit)} 元</span>
           <span>经营现金流 {fmtAmount(row.operating_cashflow)} 元</span>
+          <span>归母同比 {pct(row.earnings_growth)}</span>
           <span>报告期 {row.financial_period ?? "UNKNOWN"}（年初至今累计；年报为全年）</span>
           <span>对照期 {row.prior_period ?? "UNKNOWN"}归母 {fmtAmount(row.prior_parent_profit)} 元</span>
         </div>
         <p className="mt-2 text-2xs text-text-muted">归母公告 {row.profit_notice ?? "UNKNOWN"} · 现金流公告 {row.cashflow_notice ?? "UNKNOWN"}</p>
         <p className="mt-1 text-2xs text-text-muted">来源：{row.source} · 行业 {row.industry} · 规则 {row.rule_version}</p>
+        <p className="mt-1 text-2xs text-text-muted">状态 {statusLabels[row.status ?? ""] ?? row.status ?? "UNKNOWN"}（{row.status ?? "UNKNOWN"}）· 同比基期 {row.yoy_period ?? "UNKNOWN"}</p>
       </div>
       <div>
         <div className="text-2xs uppercase tracking-[0.06em] text-text-muted">风险与失效</div>
@@ -147,7 +159,7 @@ export function Opportunities({ navigate }: { navigate: (route: Route) => void }
         </details>
       </Card>
       {coverage ? <p className="mb-3 text-2xs leading-relaxed text-text-muted" data-testid="screen-coverage">
-        全市场总数 UNKNOWN · 源估值记录 {coverage.source_records} · 主数据已上市 {coverage.listed}（主数据日期 {coverage.master_as_of?.slice(0, 10) ?? "UNKNOWN"}） · 核对有成交 {coverage.tradable} · 估值可用 {coverage.valuation_covered} · 同期归母/现金流可用 {coverage.financial_covered} · 初筛触发 {coverage.eligible} · 无触发 {coverage.no_signal} · 基础排除 {coverage.excluded} · 优先门槛通过 {coverage.priority_eligible} · 未过门槛 {coverage.priority_rejected} · 展示 {coverage.displayed} · 通过但本轮未展示 {coverage.deferred}
+        全市场总数 UNKNOWN · 源估值记录 {coverage.source_records} · 主数据已上市 {coverage.listed}（主数据日期 {coverage.master_as_of?.slice(0, 10) ?? "UNKNOWN"}） · 核对有成交 {coverage.tradable} · 估值可用 {coverage.valuation_covered} · 同期归母/现金流可用 {coverage.financial_covered} · 初筛触发 {coverage.eligible} · 无触发 {coverage.no_signal} · 基础排除 {coverage.excluded} · 优先门槛通过 {coverage.priority_eligible}（A {coverage.class_counts?.A ?? "—"} / C {coverage.class_counts?.C ?? "—"} / B {coverage.class_counts?.B ?? "—"}） · 未过门槛 {coverage.priority_rejected} · 展示 {coverage.displayed}（A {coverage.class_displayed?.A ?? 0} / C {coverage.class_displayed?.C ?? 0} / B {coverage.class_displayed?.B ?? 0}） · 通过但本轮未展示 {coverage.deferred}
       </p> : null}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button type="button" disabled={!selected.size || !!queue.error} onClick={confirm}
@@ -178,7 +190,10 @@ export function Opportunities({ navigate }: { navigate: (route: Route) => void }
                 <Td align="right">{row.rank}</Td><Td align="right" className="tabular-nums">{fmtNum(row.price)}</Td>
                 <Td align="right">{fmtNum(row.pb)}</Td><Td align="right">{fmtNum(row.pe_ttm)}</Td>
                 <Td align="right">{fmtAmount(row.total_cap)}</Td><Td align="right">{fmtAmount(row.amount)}</Td>
-                <Td><Tag tone={row.quality === "价值陷阱风险" ? "warn" : "neutral"}>{row.quality}</Tag><div className="mt-1 max-w-[200px] truncate text-2xs text-text-muted" title={row.thesis}>{row.thesis}</div></Td>
+                <Td><div className="flex flex-wrap items-center gap-1">
+                  <Tag tone={row.candidate_class === "A" || row.candidate_class === "C" ? "neutral" : "warn"}>{classLabels[row.candidate_class ?? ""] ?? "—"}</Tag>
+                  <Tag tone={row.quality === "价值陷阱风险" ? "warn" : "neutral"}>{row.quality}</Tag>
+                </div><div className="mt-1 max-w-[200px] truncate text-2xs text-text-muted" title={row.thesis}>{row.thesis}</div></Td>
                 <Td align="right"><ChevronDown size={14} className={cn("text-text-muted transition-transform", open === row.symbol && "rotate-180")} /></Td>
               </tr>
               {open === row.symbol ? <tr><td colSpan={10} className="p-0"><CandidateDetail row={row} navigate={navigate} /></td></tr> : null}

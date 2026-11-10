@@ -174,7 +174,14 @@ export interface ValueCandidate {
   quality: string; signals: string[]; thesis: string; risk: string; invalidation: string;
   tradable: { status: string; note: string }; rule_version: string; is_demo: boolean;
   priority_reason?: string;
-  priority_evidence?: { cash_coverage: number; valuation_distance: number };
+  priority_evidence?: { cash_coverage: number; valuation_distance: number; earnings_growth?: number | null };
+  /** 任务书 §1 的三类研究方向：A 折价 / C 合理估值成长 / B 周期下行待确认；
+   *  M 模型不适用、X 价值陷阱、G 增速异常——后三类只展示，不进优先名单。 */
+  candidate_class?: "A" | "B" | "C" | "M" | "X" | "G" | null;
+  status?: "WATCH_EARLY" | "NEEDS_CONFIRMATION" | "VALUE_TRAP_RISK" | "INSUFFICIENT_EVIDENCE" | "RUN_UP_REASSESS" | "NO_BUY";
+  earnings_growth?: number | null;
+  cash_coverage?: number | null;
+  yoy_period?: string | null;
   /** First-seen evidence carried across reruns; never regenerated after the fact. */
   first_seen_day?: string | null;
   first_seen_price?: number | null;
@@ -238,6 +245,8 @@ export interface ValueBoard {
     priority_eligible: number; priority_rejected: number; displayed: number; deferred: number;
     priority_limit: number; priority_method: string;
     priority_rejected_reasons: Record<string, number>; priority_missing_fields: Record<string, number>;
+    class_counts?: Record<string, number>;
+    class_displayed?: Record<string, number>;
   };
 }
 

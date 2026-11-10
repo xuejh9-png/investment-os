@@ -23,18 +23,36 @@ from investment_os.research import feed, radar_store
 from investment_os.research.paths import pit_db_path
 
 CN = ZoneInfo("Asia/Shanghai")
-RULE_VERSION = "value-screen-2"
+RULE_VERSION = "value-screen-3"
 PRIORITY_LIMIT = 10
 MAX_QUOTE_AGE_DAYS = 4
 MAX_REPORT_AGE_DAYS = 200
 PB_CEILING = 1.0
 PE_CEILING = 15.0
+# 任务书 §1 的另外两个方向。数值是可审计的试行参数，不是回测出的最优值。
+GROWTH_PE_CEILING = 30.0   # C 类：合理估值上限
+GROWTH_MIN = 0.15          # C 类：归母同比下限
+#: 同比超过这个数，大概率是低基数或一次性收益，不当作「可持续成长」。
+BASE_EFFECT_GROWTH = 1.50
+DECLINE_MAX = -0.20        # B 类：利润明显下滑
+PB_CEILING_B = 1.5         # B 类：仍需资产折价作安全边
 SMALL_CAP_CNY = 5e9
 LOW_TURNOVER_PCT = 1.0
 MIN_AMOUNT_CNY = 1e6
 SOURCE = "东方财富数据中心（供应商口径，未经财报原文逐项核验）"
-METHOD = "初筛任一线索：0<PB≤1；或0<PE(TTM)≤15且两期盈利为正、同报告期经营现金流/归母利润≥0.8；或总市值≤50亿元且换手≤1%。成交额<100万元不作低关注利好。初筛数量不等于优先展示数量，不预测收益。"
-PRIORITY_METHOD = "优先列表最多10只：先排除ST/亏损等明确风险、财务/估值缺失、行业模型不适用、现金支撑不足、成交额<100万元和仅低关注无估值依据。余者先按现金覆盖min(经营现金流/归母,1)降序，再按max(PB/1,PE/15)升序（两种估值中较弱的一项），再按两项之和、成交额降序、代码排序。现金覆盖超过1不继续加分。仅为可复算的研究顺序，非收益模型；资产质量、负债和关联交易仍待人工核实。"
+METHOD = (
+    "三类研究线索：A 折价（0<PB≤1，或 0<PE(TTM)≤15 且现金流/归母≥0.8）；"
+    "C 合理估值成长（15<PE(TTM)≤30、归母同比≥15%、现金流/归母≥0.8）；"
+    "B 周期/景气下行待确认（归母同比≤-20%，仍盈利且经营现金流为正、PB≤1.5）。"
+    "初筛数量不等于展示数量，不预测收益。"
+)
+PRIORITY_METHOD = (
+    "优先列表最多10只：先过质量门（排除 ST/亏损/现金流非正、估值或财务缺数、行业模型不适用、成交额<100万元），"
+    "再按 A/C/B 三类轮流取各自最好的一只，直到 10 只或取完——不预设每类名额，也不为凑数降门槛。"
+    "类别内排序：A 按现金覆盖 min(经营现金流/归母,1) 再按 max(PB/1,PE/15) 由小到大；"
+    "C 按 PE/30 由小到大再按同比增速由高到低；B 按现金覆盖再按 PB。"
+    "仅为可复算的研究顺序，非收益模型；资产质量、负债与关联交易仍待人工核实。"
+)
 _URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 
 
@@ -99,8 +117,14 @@ def financial_map(rows, period, quote_day):
     return out
 
 
-def screen_rows(valuations, quotes, securities, profits, prior_profits, cashflows, *, today, period, prior_period, source_errors=()):
-    """Pure screen. Tests supply adversarial records without network or real data."""
+def screen_rows(valuations, quotes, securities, profits, prior_profits, cashflows, *, today, period, prior_period, source_errors=(), yoy_profits=None, yoy_period=None):
+    """Pure screen. Tests supply adversarial records without network or real data.
+
+    Three approved research directions, not one: A 折价 (cheap and still earning),
+    B 周期/景气下行待确认 (profit fell but the company still earns and still generates
+    cash), C 合理估值成长 (growing, valuation still leaves room). A single low-PB sort is
+    what made every day look identical; the class tag is what makes the list explainable.
+    """
     master = {s["symbol"].replace(".", ""): s for s in securities}
     counts, excluded, candidates, dates = Counter(), [], [], []
     for value in valuations:
@@ -143,32 +167,83 @@ def screen_rows(valuations, quotes, securities, profits, prior_profits, cashflow
         profit = financial_map(profits.get(code, []), period, quote_day).get(code, {})
         prior = financial_map(prior_profits.get(code, []), prior_period, quote_day).get(code, {})
         cash = financial_map(cashflows.get(code, []), period, quote_day).get(code, {})
+        yoy = (
+            financial_map(yoy_profits.get(code, []), yoy_period, quote_day).get(code, {})
+            if yoy_profits and yoy_period else {}
+        )
         np, prior_np, cfo = number(profit.get("PARENT_NETPROFIT")), number(prior.get("PARENT_NETPROFIT")), number(cash.get("NETCASH_OPERATE"))
+        np_yoy = number(yoy.get("PARENT_NETPROFIT"))
         if (today - period).days > MAX_REPORT_AGE_DAYS:
-            np = cfo = None
+            np = cfo = np_yoy = None
         if np is not None and cfo is not None:
             counts["financial_covered"] += 1
+        # Same quarter last year, so "增长" is a like-for-like comparison. Comparing Q3
+        # cumulative against the previous full year would be a different question.
+        growth = (np / np_yoy - 1) if (np is not None and np_yoy is not None and np_yoy > 0 and np > 0) else None
+        cash_cover = (cfo / np) if (cfo is not None and np is not None and np > 0) else None
         pb, pe, cap = number(value.get("PB_MRQ")), number(value.get("PE_TTM")), number(value.get("TOTAL_MARKET_CAP"))
         industry = value.get("BOARD_NAME") or "UNKNOWN"
         specialist = any(x in industry for x in ("半导体", "软件", "生物", "医药", "医疗"))
         financial = any(x in industry for x in ("银行", "保险", "证券", "金融"))
+        is_st = "ST" in q.name.upper()
         reasons = []
         if pb is not None or pe is not None:
             counts["valuation_covered"] += 1
-        if not specialist and pb is not None and 0 < pb <= PB_CEILING:
+
+        # ---- 线索（signals）与归类（class）分开算。
+        # 线索决定「这只股票为什么值得看一眼」，风险/亏损的票也要留下线索，否则页面上
+        # 只剩通过质量门的十只，用户看不到被排除的理由。归类只决定它进不进优先名单。
+        deeply_cheap = pb is not None and 0 < pb <= PB_CEILING
+        cheap_earnings = (pe is not None and 0 < pe <= PE_CEILING and np is not None and np > 0
+                          and cash_cover is not None and cash_cover >= .8)
+        growth_story = (pe is not None and PE_CEILING < pe <= GROWTH_PE_CEILING and growth is not None
+                        and growth >= GROWTH_MIN and cash_cover is not None and cash_cover >= .8)
+        downturn_story = (growth is not None and growth <= DECLINE_MAX and np is not None and np > 0
+                          and cfo is not None and cfo > 0 and (pb is None or pb <= PB_CEILING_B))
+
+        if deeply_cheap and not specialist:
             reasons.append(f"资产折价线索：供应商PB {pb:.2f}≤1；净资产质量尚待核实")
-        if not specialist and not financial and pe is not None and 0 < pe <= PE_CEILING and np is not None and np > 0 and prior_np is not None and prior_np > 0 and cfo is not None and cfo / np >= .8:
-            reasons.append(f"盈利/现金流线索：PE(TTM) {pe:.2f}；两期归母为正，本期经营现金流/归母 {cfo / np:.2f}")
+        if cheap_earnings and not specialist and not financial:
+            reasons.append(f"盈利/现金流线索：PE(TTM) {pe:.2f}；两期归母为正，本期经营现金流/归母 {cash_cover:.2f}")
+        if growth_story and not specialist and not financial:
+            if growth > BASE_EFFECT_GROWTH:
+                reasons.append(
+                    f"增长异常待核实：归母同比 {growth:+.0%}、PE(TTM) {pe:.1f}；"
+                    "很可能是低基数或一次性收益，不作成长结论"
+                )
+            else:
+                reasons.append(
+                    f"合理估值成长线索：PE(TTM) {pe:.1f}（15–30）、归母同比 {growth:+.0%}、现金流/归母 {cash_cover:.2f}"
+                )
+        if downturn_story and not specialist and not financial:
+            reasons.append(
+                f"周期/景气下行待确认：归母同比 {growth:+.0%}，仍盈利且经营现金流为正"
+                + (f"，PB {pb:.2f}" if pb is not None else "")
+            )
         if cap is not None and 0 < cap <= SMALL_CAP_CNY and turnover is not None and 0 < turnover <= LOW_TURNOVER_PCT and amount >= MIN_AMOUNT_CNY:
             reasons.append("低关注线索：总市值≤50亿元、当日换手≤1%；不等于长期低迷或已证实被忽视")
+
+        # 任务书 §1 的 A/B/C 三个方向 + 两个「不进自动排序」的标记。
+        if specialist or financial:
+            klass = "M"          # 行业模型不适用 → 人工研究
+        elif is_st or (np is not None and np <= 0) or (cfo is not None and cfo <= 0) or (pe is not None and pe < 0) or (pb is not None and pb < 0):
+            klass = "X"          # 价值陷阱/风险，挡在优先名单之外
+        elif deeply_cheap or cheap_earnings:
+            klass = "A"
+        elif growth_story:
+            # 同比几百个百分点多半是低基数或卖资产，不能当「成长」卖给人看。
+            klass = "C" if growth <= BASE_EFFECT_GROWTH else "G"
+        elif downturn_story:
+            klass = "B"
+        else:
+            klass = None
         if not reasons:
             counts["no_signal"] += 1
             continue
         risks = ["低估值可能反映资产减值、负债或治理问题；关联交易与保守资产价值 UNKNOWN",
                  "公告事件/长期价格低迷未接通；不能认定市场过度反应",
                  "财报更正历史不可还原；本轮不作历史回测或收益有效性证明"]
-        is_st = "ST" in q.name.upper()
-        trap = is_st or (np is not None and np <= 0) or (not financial and cfo is not None and cfo <= 0) or (pe is not None and pe < 0) or (pb is not None and pb < 0)
+        trap = klass == "X"
         if is_st:
             risks.insert(0, "ST/治理风险：不假设可恢复，存在退市与交易限制风险")
         if (np is not None and np <= 0) or (pe is not None and pe < 0):
@@ -183,17 +258,34 @@ def screen_rows(valuations, quotes, securities, profits, prior_profits, cashflow
             risks.insert(0, "行业模型不适用：传统PE/PB不作入选依据，需人工研究")
         if financial:
             risks.append("金融业现金流不可套用一般企业标准")
-        unknown = [label for label, n in (("本期归母净利润", np), ("同报告期经营现金流", cfo), ("对照期归母净利润", prior_np), ("PB", pb), ("PE(TTM)", pe)) if n is None]
+        if klass == "B":
+            risks.insert(0, "利润下滑不等于周期见底：产品价差、库存与行业供需证据尚未接通，需人工确认")
+        if klass == "A" and growth is not None and growth <= DECLINE_MAX:
+            risks.insert(0, f"利润同比 {growth:+.0%}：便宜可能来自盈利下滑，需先判断是周期还是结构性问题")
+        if klass == "C":
+            risks.append("增长质量未核实：单期同比不能证明增长可持续，也可能来自一次性收益")
+        if klass == "G":
+            risks.insert(0, f"增速异常（同比 {growth:+.0%}）：低基数或一次性收益的可能性高，不能当成长股研究")
+        unknown = [label for label, n in (("本期归母净利润", np), ("同报告期经营现金流", cfo), ("对照期归母净利润", prior_np), ("上年同期归母净利润", np_yoy), ("PB", pb), ("PE(TTM)", pe)) if n is None]
         if unknown:
             risks.append("UNKNOWN：" + "、".join(unknown))
+        status = (
+            "VALUE_TRAP_RISK" if trap
+            else "NEEDS_CONFIRMATION" if klass in ("B", "G")
+            else "WATCH_EARLY" if klass in ("A", "C")
+            else "INSUFFICIENT_EVIDENCE"
+        )
         candidates.append(dict(
             symbol=code, name=q.name, score=len(reasons) / 3, signals=reasons,
             price=number(value["CLOSE_PRICE"]), data_as_of=quote_day.isoformat(),
             quote_time=q.as_of, source=SOURCE + "；腾讯财经（同日价或随后交易日昨收交叉核对；成交另列行情时间）",
             pb=pb, pe_ttm=pe, total_cap=cap, turnover=turnover, amount=amount,
             industry=industry, parent_profit=np, operating_cashflow=cfo, prior_parent_profit=prior_np,
+            earnings_growth=growth, cash_coverage=cash_cover,
+            candidate_class=klass, status=status,
             financial_period=period.isoformat() if profit or cash else None,
             prior_period=prior_period.isoformat() if prior else None,
+            yoy_period=yoy_period.isoformat() if (yoy and yoy_period) else None,
             profit_notice=profit.get("NOTICE_DATE"), cashflow_notice=cash.get("NOTICE_DATE"),
             quality="价值陷阱风险" if trap else "证据不足" if unknown or specialist else "待人工核验",
             risk="；".join(risks), thesis="；".join(reasons),
@@ -220,66 +312,132 @@ def screen_rows(valuations, quotes, securities, profits, prior_profits, cashflow
 
 
 def prioritize_board(board):
-    """Apply evidence/risk gates before limiting; preserve full-screen denominators.
+    """Apply evidence/risk gates, then pick across the three approved directions.
 
-    The raw OR screen remains broad. Only comparable, financially supported rows
-    reach this conservative manual-review shortlist. Counts partition raw matches;
-    missing-field counts can overlap and are explicitly separate.
+    The raw screen stays broad. Only comparable, financially supported rows reach the
+    manual-review shortlist; counts partition raw matches and missing-field counts are
+    kept separate because they can overlap.
+
+    Selection is round-robin over A/C/B (best of each class in turn) rather than a flat
+    sort. A flat sort on a single metric is exactly what made every day return the same
+    ten deep-value names; a quota would be the opposite mistake (filling a class that has
+    nothing). Round-robin needs no quota and still empties a class that has no candidates.
     """
     board = copy.deepcopy(board)
     rejected, missing, eligible = Counter(), Counter(), []
+    required = {
+        "A": ("pb", "pe_ttm", "total_cap", "parent_profit", "prior_parent_profit", "operating_cashflow", "amount"),
+        "C": ("pe_ttm", "total_cap", "parent_profit", "operating_cashflow", "amount", "earnings_growth"),
+        "B": ("total_cap", "parent_profit", "operating_cashflow", "amount", "earnings_growth"),
+    }
     for row in board["candidates"]:
+        klass = row.get("candidate_class")
         fields = {key: number(row.get(key)) for key in (
             "pb", "pe_ttm", "total_cap", "parent_profit", "prior_parent_profit",
-            "operating_cashflow", "amount")}
-        for key, value in fields.items():
-            if value is None:
+            "operating_cashflow", "amount", "earnings_growth")}
+        # Only the fields the row's own direction needs: listing "earnings_growth missing"
+        # on every A-class row would be noise, not a diagnosis.
+        for key in required.get(klass, tuple(fields)):
+            if fields[key] is None:
                 missing[key] += 1
         industry = row.get("industry", "UNKNOWN")
+        ratio = None
+        ratio_invalid = False
+        if fields["operating_cashflow"] is not None and fields["parent_profit"] is not None and fields["parent_profit"] > 0:
+            raw = fields["operating_cashflow"] / fields["parent_profit"]
+            if math.isfinite(raw):
+                ratio = raw
+            else:
+                ratio_invalid = True
         reason = None
-        if row["quality"] == "价值陷阱风险" or "ST" in row["name"].upper():
+        if klass == "X" or row.get("quality") == "价值陷阱风险" or "ST" in row["name"].upper():
             reason = "ST、亏损或现金流等明确风险"
-        elif industry == "UNKNOWN" or any(x in industry for x in ("银行", "保险", "证券", "金融", "半导体", "软件", "生物", "医药", "医疗")):
+        elif klass == "G":
+            reason = "增速异常或低基数，需人工核实后再研究"
+        elif klass not in ("A", "C", "B") or industry == "UNKNOWN" or any(x in industry for x in ("银行", "保险", "证券", "金融", "半导体", "软件", "生物", "医药", "医疗")):
             reason = "行业未知或优先比较模型不适用，需人工研究"
-        elif any(v is None for v in fields.values()):
+        elif any(fields[key] is None for key in required[klass]):
             reason = "优先比较所需财务或估值字段缺失"
-        elif any(fields[k] <= 0 for k in ("pb", "pe_ttm", "total_cap", "parent_profit", "prior_parent_profit")):
-            reason = "盈利、净资产或估值口径非正"
-        elif number(fields["operating_cashflow"] / fields["parent_profit"]) is None:
-            reason = "现金流与利润比率无效，口径需核实"
-        elif fields["operating_cashflow"] / fields["parent_profit"] < .8:
-            reason = "同报告期现金流对盈利支撑不足"
         elif fields["amount"] < MIN_AMOUNT_CNY:
             reason = "成交过低，退出风险较高"
-        elif fields["pb"] > PB_CEILING and fields["pe_ttm"] > PE_CEILING:
+        elif fields["total_cap"] <= 0 or fields["parent_profit"] <= 0:
+            reason = "盈利或市值口径非正"
+        elif klass == "A" and any(fields[k] is not None and fields[k] <= 0 for k in ("pb", "pe_ttm", "prior_parent_profit")):
+            reason = "盈利、净资产或估值口径非正"
+        elif ratio_invalid:
+            reason = "现金流与利润比率无效，口径需核实"
+        elif klass in ("A", "C") and (ratio is None or ratio < .8):
+            reason = "同报告期现金流对盈利支撑不足"
+        elif klass == "A" and not (0 < fields["pb"] <= PB_CEILING or 0 < fields["pe_ttm"] <= PE_CEILING):
             reason = "仅低关注线索，缺少本轮估值依据"
+        elif klass == "C" and not (PE_CEILING < fields["pe_ttm"] <= GROWTH_PE_CEILING):
+            reason = "估值不在成长区间，口径需核实"
         if reason:
             rejected[reason] += 1
             continue
-        cash_cover = fields["operating_cashflow"] / fields["parent_profit"]
-        valuation_distance = max(fields["pb"] / PB_CEILING, fields["pe_ttm"] / PE_CEILING)
-        row["priority_evidence"] = dict(cash_coverage=cash_cover, valuation_distance=valuation_distance)
+        evidence = {"cash_coverage": ratio, "earnings_growth": fields["earnings_growth"]}
+        if klass == "A":
+            evidence["valuation_distance"] = max(
+                fields["pb"] / PB_CEILING if fields["pb"] > 0 else 99,
+                fields["pe_ttm"] / PE_CEILING if fields["pe_ttm"] > 0 else 99)
+        elif klass == "C":
+            evidence["valuation_distance"] = fields["pe_ttm"] / GROWTH_PE_CEILING
+        else:
+            evidence["valuation_distance"] = (fields["pb"] / PB_CEILING_B) if fields["pb"] and fields["pb"] > 0 else 99
+        row["priority_evidence"] = evidence
         eligible.append(row)
-    eligible.sort(key=lambda r: (
-        -min(r["priority_evidence"]["cash_coverage"], 1),
-        r["priority_evidence"]["valuation_distance"],
-        r["pb"] / PB_CEILING + r["pe_ttm"] / PE_CEILING,
-        -r["amount"], r["symbol"]))
-    selected = eligible[:PRIORITY_LIMIT]
+
+    def rank_key(row):
+        evidence = row["priority_evidence"]
+        klass = row["candidate_class"]
+        if klass == "A":
+            return (-min(evidence["cash_coverage"] or 0, 1), evidence["valuation_distance"],
+                    -row["amount"], row["symbol"])
+        if klass == "C":
+            # 按增速优先，而不是按 PE 升序：按 PE 升序会把刚过 15 倍线的票全捞出来，
+            # 等于再选一遍 A 类的落选者，成长这个方向就失去意义。
+            return (-(evidence["earnings_growth"] or 0), evidence["valuation_distance"],
+                    -row["amount"], row["symbol"])
+        return (-min(evidence["cash_coverage"] or 0, 1), evidence["valuation_distance"],
+                -row["amount"], row["symbol"])
+
+    queues = {klass: sorted((r for r in eligible if r["candidate_class"] == klass), key=rank_key)
+              for klass in ("A", "C", "B")}
+    selected = []
+    depth = {klass: 0 for klass in queues}
+    while len(selected) < PRIORITY_LIMIT and any(depth[k] < len(queues[k]) for k in queues):
+        for klass in ("A", "C", "B"):
+            if len(selected) >= PRIORITY_LIMIT:
+                break
+            if depth[klass] < len(queues[klass]):
+                selected.append(queues[klass][depth[klass]])
+                depth[klass] += 1
+
+    class_label = {"A": "A 折价且仍能赚钱", "C": "C 合理估值成长", "B": "B 周期/景气下行待确认"}
     for rank, row in enumerate(selected, 1):
         evidence = row["priority_evidence"]
+        klass = row["candidate_class"]
         row["rank"] = rank
+        if klass == "A":
+            detail = (f"PB {row['pb']:.2f}、PE {row['pe_ttm']:.2f}，现金流/归母 {evidence['cash_coverage']:.2f}，"
+                      f"综合估值距离 {evidence['valuation_distance']:.3f}")
+        elif klass == "C":
+            detail = (f"PE {row['pe_ttm']:.2f}（上限 30）、归母同比 {row['earnings_growth']:+.0%}、"
+                      f"现金流/归母 {evidence['cash_coverage']:.2f}")
+        else:
+            detail = (f"归母同比 {row['earnings_growth']:+.0%}、仍盈利且现金流为正、"
+                      f"PB {row['pb'] if row['pb'] is not None else float('nan'):.2f}")
         row["priority_reason"] = (
-            f"研究顺序{rank}/{len(eligible)}：两期归母为正、同报告期现金流/归母"
-            f"{evidence['cash_coverage']:.2f}；PB {row['pb']:.2f}、PE {row['pe_ttm']:.2f}，"
-            f"综合估值距离{evidence['valuation_distance']:.3f}；成交额达到本轮门槛。"
+            f"研究顺序{rank}/{len(selected)}（{class_label[klass]}，本类第 {depth[klass]} 位之前入选）：{detail}；"
             "通过已接通字段的质量门，不表示净资产质量、负债或治理风险已经核实；"
             "卖压来源/原因未证实，不判断爆仓。")
     board["candidates"] = selected
     board["coverage"].update(priority_eligible=len(eligible), priority_rejected=sum(rejected.values()),
         priority_rejected_reasons=dict(rejected), priority_missing_fields=dict(missing),
-        displayed=len(selected), deferred=max(0, len(eligible) - PRIORITY_LIMIT),
-        priority_limit=PRIORITY_LIMIT, priority_method=PRIORITY_METHOD)
+        displayed=len(selected), deferred=max(0, len(eligible) - len(selected)),
+        priority_limit=PRIORITY_LIMIT, priority_method=PRIORITY_METHOD,
+        class_counts={klass: len(rows) for klass, rows in queues.items()},
+        class_displayed={klass: sum(1 for r in selected if r["candidate_class"] == klass) for klass in queues})
     return board
 
 
@@ -298,6 +456,9 @@ def build_value_board(*, today=None, db_path=None):
     quotes = feed.batch_quotes(symbols, timeout=6, retries=0)
     period = expected_period(today)
     prior_period = date(period.year - 1, 12, 31)
+    # Same quarter last year: a like-for-like base for 同比, which the C/B directions need.
+    # Quarter ends only, so subtracting a year can never land on 02-29.
+    yoy_period = date(period.year - 1, period.month, period.day)
     source_errors = []
 
     def disclosures(report, columns, p, date_key):
@@ -311,9 +472,11 @@ def build_value_board(*, today=None, db_path=None):
     cols = "SECURITY_CODE,REPORTDATE,NOTICE_DATE,PARENT_NETPROFIT"
     profits = disclosures("RPT_LICO_FN_CPD", cols, period, "REPORTDATE")
     prior = disclosures("RPT_LICO_FN_CPD", cols, prior_period, "REPORTDATE")
+    yoy = disclosures("RPT_LICO_FN_CPD", cols, yoy_period, "REPORTDATE")
     cash = disclosures("RPT_DMSK_FN_CASHFLOW", "SECURITY_CODE,REPORT_DATE,NOTICE_DATE,NETCASH_OPERATE", period, "REPORT_DATE")
     return prioritize_board(screen_rows(valuations, quotes, securities, profits, prior, cash,
-                       today=today, period=period, prior_period=prior_period, source_errors=source_errors))
+                       today=today, period=period, prior_period=prior_period, source_errors=source_errors,
+                       yoy_profits=yoy, yoy_period=yoy_period))
 
 
 #: A board younger than this is served from disk instead of re-downloading the market.

@@ -1,7 +1,7 @@
 {
   "name": "investment-os-frontend",
   "private": true,
-  "version": "2.0.0-dev.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Investment OS v3 — Linear-style local-first research workspace (PR-1/PR-2 high-fidelity prototype)",
   "scripts": {

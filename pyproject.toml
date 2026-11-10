@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "investment-os"
-version = "2.0.0.dev0"
+version = "2.0.0"
 description = "Local-first personal investment research and monitoring MVP"
 requires-python = ">=3.11"
 dependencies = [

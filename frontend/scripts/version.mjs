@@ -1,7 +1,6 @@
 /** pyproject.toml is the product version source; all package versions are derived. */
-import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { resolve } from "node:path";
+import { readFileSync, writeFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -58,7 +57,25 @@ export function buildInfo() {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+/**
+ * True when this file is the CLI entry point.
+ *
+ * Compared through realpath on both sides: `import.meta.url` is already the physical
+ * path (Node resolves symlinks when loading ESM), so comparing it against a symlinked
+ * `argv[1]` silently returned false. That made `--semver` print nothing and `--write`
+ * skip syncing whenever the repo was entered through a compatibility symlink.
+ */
+export function invokedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    const self = realpathSync(fileURLToPath(import.meta.url));
+    return realpathSync(process.argv[1]) === self;
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   if (process.argv.includes("--semver")) console.log(VERSION.semver);
   else { syncVersions(process.argv.includes("--write")); console.log(`Investment OS ${VERSION.product}: package versions match ${VERSION.semver}`); }
 }

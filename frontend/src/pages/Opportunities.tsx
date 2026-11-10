@@ -1,16 +1,35 @@
 /** Existing opportunity page: value screens, explicit confirmation, existing research. */
-import { Fragment, useEffect, useState } from "react";
-import { AlertTriangle, ChevronDown, Radar, Search, ShieldAlert, Target } from "lucide-react";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { AlertTriangle, ChevronDown, Clock, Radar, Search, ShieldAlert, Target } from "lucide-react";
 import { cn } from "../lib/cn";
 import { Card, EmptyState, SectionHeader, StatusBar, TableShell, Tag, Td, Th } from "../components/ui";
 import { PageFrame } from "../components/PageFrame";
 import { fmtAmount, fmtNum } from "../lib/useResearchBoard";
-import { fetchValueBoard, type ValueBoard, type ValueCandidate } from "../api/research";
+import { fetchRadarStatus, fetchValueBoard, type RadarRun, type RadarStatus, type ValueBoard, type ValueCandidate } from "../api/research";
 import { enqueue, readQueue } from "../lib/researchQueue";
 import { useApp } from "../state/app";
 import type { Route } from "../router";
 
 const fieldLabels: Record<string, string> = { pb: "PB", pe_ttm: "PE(TTM)", total_cap: "总市值", parent_profit: "本期归母", prior_parent_profit: "对照期归母", operating_cashflow: "同期经营现金流", amount: "成交额" };
+
+const triggerLabels: Record<string, string> = { auto: "自动", catchup: "补扫", manual: "手动", page: "打开页面" };
+
+/** "2026-11-10T19:00:05+08:00" → "11-10 19:00"; the schedule is always Shanghai time. */
+function fmtStamp(iso?: string | null): string {
+  if (!iso) return "—";
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  return m ? `${m[2]}-${m[3]} ${m[4]}:${m[5]}` : iso;
+}
+
+function runText(run: RadarRun | null | undefined, empty: string): string {
+  if (!run) return empty;
+  const when = fmtStamp(run.finished_at ?? run.started_at);
+  const dataDay = run.data_day ? ` · 数据日 ${run.data_day}` : "";
+  if (run.status === "FAILED") return `${when} 失败${dataDay}`;
+  if (run.status === "RUNNING") return `${when} 进行中`;
+  if (run.no_new_data) return `${when} 完成（数据日未推进）${dataDay}`;
+  return `${when} 成功${dataDay}`;
+}
 
 function CandidateDetail({ row, navigate }: { row: ValueCandidate; navigate: (route: Route) => void }) {
   return (
@@ -38,6 +57,7 @@ function CandidateDetail({ row, navigate }: { row: ValueCandidate; navigate: (ro
           className="inline-flex items-center gap-1 rounded-control border border-line bg-surface px-2.5 py-1.5 text-sm text-text hover:text-accent">
           <Search size={13} /> 打开研究卡
         </button>
+        <span className="text-2xs text-text-muted">首次入选 {row.first_seen_day ?? "UNKNOWN"} · 首次参考价 {fmtNum(row.first_seen_price)} · 第 {row.seen_runs ?? 1} 轮</span>
         <span className="text-2xs text-text-muted">数据日 {row.data_as_of} · 行情 {row.quote_time}</span>
         <span className="text-2xs text-text-muted">{row.tradable.note}</span>
       </div>
@@ -53,6 +73,10 @@ export function Opportunities({ navigate }: { navigate: (route: Route) => void }
   const [open, setOpen] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState("");
+  const [radar, setRadar] = useState<RadarStatus | null>(null);
+  const loadRadar = useCallback(async (signal?: AbortSignal) => {
+    try { setRadar(await fetchRadarStatus(signal)); } catch { /* schedule is supplementary, never blocks the board */ }
+  }, []);
   const [queue, setQueue] = useState(() => {
     try { return { entries: readQueue(window.localStorage, backendMode), error: "" }; }
     catch (e) { return { entries: [], error: e instanceof Error ? e.message : "无法读取本机待研究列表" }; }
@@ -67,6 +91,7 @@ export function Opportunities({ navigate }: { navigate: (route: Route) => void }
         const next = await fetchValueBoard(refresh, controller.signal);
         if (controller.signal.aborted) return;
         setBoard(next);
+        void loadRadar(controller.signal);
         if (next.status === "BUILDING") {
           if (++tries < 60) timer = window.setTimeout(() => void load(), 3000);
           else setError("本轮数据核对超时，可稍后手动重试；这不代表没有机会");
@@ -97,6 +122,30 @@ export function Opportunities({ navigate }: { navigate: (route: Route) => void }
       <div className="mb-4">
         <StatusBar tone="warn" title="候选不是买入建议" right={board?.status === "READY" ? `${rows.length} 只优先研究` : "正在核对"}>{board?.risk_note ?? "系统初筛不替代人工研究。"} {coverage?.coverage_note}</StatusBar>
       </div>
+      <Card className="mb-3 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-text-secondary">
+          <span className="inline-flex items-center gap-1 font-medium text-text"><Clock size={12} />每个交易日 19:00（北京时间）自动扫描</span>
+          <span>下次 {fmtStamp(radar?.schedule.next_planned_at)}</span>
+          <span>上次自动/补扫：{radar ? runText(radar.last_auto, "尚无记录") : "读取中"}</span>
+          <span>上次手动：{radar ? runText(radar.last_manual, "尚无记录") : "读取中"}</span>
+          {radar?.schedule.pending_catchup ? <Tag tone="warn">待补扫</Tag> : null}
+          {radar?.last_auto?.status === "FAILED" ? <Tag tone="warn">上次自动扫描失败</Tag> : null}
+          {radar && !radar.schedule.auto_enabled ? <Tag tone="warn">自动扫描已关闭</Tag> : null}
+        </div>
+        <details className="mt-1.5 text-2xs text-text-muted">
+          <summary className="cursor-pointer">运行记录与说明</summary>
+          <p className="mt-1 leading-relaxed">{radar?.schedule.note}</p>
+          <div className="mt-1 space-y-0.5">
+            {(radar?.runs ?? []).slice(0, 8).map((run, index) => (
+              <div key={run.run_id ?? index} className="flex justify-between gap-3">
+                <span>{triggerLabels[run.trigger ?? ""] ?? run.trigger} · {runText(run, "—")}</span>
+                <span className="tabular-nums">{run.candidate_count != null ? `${run.candidate_count} 只` : ""}</span>
+              </div>
+            ))}
+            {!radar?.runs?.length ? <p>尚无扫描记录。</p> : null}
+          </div>
+        </details>
+      </Card>
       {coverage ? <p className="mb-3 text-2xs leading-relaxed text-text-muted" data-testid="screen-coverage">
         全市场总数 UNKNOWN · 源估值记录 {coverage.source_records} · 主数据已上市 {coverage.listed}（主数据日期 {coverage.master_as_of?.slice(0, 10) ?? "UNKNOWN"}） · 核对有成交 {coverage.tradable} · 估值可用 {coverage.valuation_covered} · 同期归母/现金流可用 {coverage.financial_covered} · 初筛触发 {coverage.eligible} · 无触发 {coverage.no_signal} · 基础排除 {coverage.excluded} · 优先门槛通过 {coverage.priority_eligible} · 未过门槛 {coverage.priority_rejected} · 展示 {coverage.displayed} · 通过但本轮未展示 {coverage.deferred}
       </p> : null}
@@ -105,7 +154,7 @@ export function Opportunities({ navigate }: { navigate: (route: Route) => void }
           className="rounded-control border border-line bg-surface px-3 py-1.5 text-sm text-text hover:text-accent disabled:opacity-40">确认加入研究（{selected.size}）</button>
         <button type="button" onClick={() => navigate({ name: "research" })} className="text-sm text-accent">查看研究列表 →</button>
         <button type="button" disabled={board?.status === "BUILDING" && !error} onClick={() => setAttempt(a => a + 1)}
-          className="ml-auto rounded-control border border-line px-2.5 py-1.5 text-sm text-text-secondary disabled:opacity-40">重新筛选</button>
+          className="ml-auto rounded-control border border-line px-2.5 py-1.5 text-sm text-text-secondary disabled:opacity-40">开始扫描</button>
       </div>
       {notice ? <p role="status" className="mb-3 text-sm text-text-secondary">{notice}</p> : null}
       {error || queue.error ? <div role="alert" className="mb-3 text-sm text-warn">{error ?? queue.error}</div> : null}
@@ -136,6 +185,30 @@ export function Opportunities({ navigate }: { navigate: (route: Route) => void }
             </Fragment>)}</tbody>
           </TableShell></div>
         </Card>
+      ) : null}
+      {board?.history ? (
+        <details className="mt-3 rounded-control border border-line bg-surface px-4 py-2">
+          <summary className="cursor-pointer text-2xs uppercase tracking-[0.06em] text-text-muted">
+            上次名单变化：{board.history.new.length} 新增 / {board.history.retained.length} 保留 / {board.history.removed.length} 移出
+          </summary>
+          <div className="mt-2 grid gap-3 text-sm text-text-secondary lg:grid-cols-3">
+            <div>
+              <div className="text-2xs text-text-muted">新增</div>
+              {board.history.new.length ? board.history.new.map(symbol => <p key={symbol} className="font-mono text-2xs">{symbol}</p>) : <p className="text-2xs text-text-muted">无</p>}
+            </div>
+            <div>
+              <div className="text-2xs text-text-muted">保留</div>
+              {board.history.retained.length ? board.history.retained.map(symbol => <p key={symbol} className="font-mono text-2xs">{symbol}</p>) : <p className="text-2xs text-text-muted">无</p>}
+            </div>
+            <div>
+              <div className="text-2xs text-text-muted">移出</div>
+              {board.history.removed.length ? board.history.removed.map(row => (
+                <p key={row.symbol} className="text-2xs"><span className="font-mono">{row.symbol}</span> {row.name ?? ""} · {row.reason}</p>
+              )) : <p className="text-2xs text-text-muted">无</p>}
+            </div>
+          </div>
+          <p className="mt-2 text-2xs leading-relaxed text-text-muted">{board.history.note} 上轮数据日 {board.history.previous_as_of ?? "UNKNOWN"}（本次之前保存的快照）。</p>
+        </details>
       ) : null}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card className="p-4"><SectionHeader title="筛选方法" hint="可解释规则，可复算" /><p className="mt-1 text-sm text-text-secondary">{coverage?.method ?? "资产折价 / 盈利与现金流 / 低关注线索，任一成立进入初筛统计。"}</p><p className="mt-2 text-sm text-text-secondary">{coverage?.priority_method}</p><p className="mt-2 text-2xs leading-relaxed text-text-muted">PB：价格/最新净资产；PE(TTM)：价格/滚动全年盈利，均为供应商口径。财报更正、净资产质量、负债与关联交易仍待人工核实。成交量不证明爆仓，卖压来源/原因未证实。保存的是人工选择与初筛快照，不生成深度研究结论。</p></Card>

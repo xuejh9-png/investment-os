@@ -359,7 +359,8 @@ macOS 桌面版（Tauri 2 外壳 + Python 只读 Sidecar + 现有 React 界面�
 > [`docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md`](docs/DESKTOP_02_GATE2_LEDGER_MIGRATION.md)。
 > 两个外部课题的核查报告：[`docs/STOCKANA_V2_AUDIT.html`](docs/STOCKANA_V2_AUDIT.html)（旧量化模型能否复用）、
 > [`docs/WALLSTREETCN_SOURCE_REVIEW.html`](docs/WALLSTREETCN_SOURCE_REVIEW.html)（资讯源授权边界）。
-> 最近一次施工的完整记录（改了什么/怎么验证/怎么回滚）：[`docs/20261105_MISPRICING_WORKBENCH_HANDOFF.md`](docs/20261105_MISPRICING_WORKBENCH_HANDOFF.md)、
+> 最近一次施工的完整记录（改了什么/怎么验证/怎么回滚）：[`docs/20261110_RADAR_AUTOSCAN.md`](docs/20261110_RADAR_AUTOSCAN.md)（机会雷达 19:00 自动扫描）、
+> [`docs/20261105_MISPRICING_WORKBENCH_HANDOFF.md`](docs/20261105_MISPRICING_WORKBENCH_HANDOFF.md)、
 > [`docs/20261105_WP0_WP1_HANDOFF.md`](docs/20261105_WP0_WP1_HANDOFF.md)、
 > [`docs/20261020_G1_HANDOFF.md`](docs/20261020_G1_HANDOFF.md)、
 > [`docs/20261019_HANDOFF.md`](docs/20261019_HANDOFF.md)。

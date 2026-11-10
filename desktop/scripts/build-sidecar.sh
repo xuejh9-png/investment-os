@@ -43,6 +43,8 @@ mkdir -p "$OUT_DIR" "$BUILD_DIR"
   --hidden-import uvicorn.lifespan.on \
   --hidden-import uvicorn.lifespan.off \
   --hidden-import investment_os.research.pit.panel \
+  --hidden-import investment_os.research.radar_store \
+  --hidden-import investment_os.research.radar_scheduler \
   "$ROOT/investment_os/api/__main__.py"
 
 cp "$BUILD_DIR/dist/investment-os-bridge" "$OUT_DIR/investment-os-bridge-$TARGET_TRIPLE"

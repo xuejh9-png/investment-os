@@ -10,6 +10,7 @@ import copy
 import json
 import math
 import sqlite3
+import sys
 import threading
 import time
 from collections import Counter
@@ -18,7 +19,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from investment_os.research import feed
+from investment_os.research import feed, radar_store
 from investment_os.research.paths import pit_db_path
 
 CN = ZoneInfo("Asia/Shanghai")
@@ -315,8 +316,109 @@ def build_value_board(*, today=None, db_path=None):
                        today=today, period=period, prior_period=prior_period, source_errors=source_errors))
 
 
+#: A board younger than this is served from disk instead of re-downloading the market.
+#: The 19:00 scheduler, not the page view, is what keeps it current.
+SNAPSHOT_TTL_SECONDS = 6 * 3600
+
+#: Serialises every scan: the 19:00 slot, a catch-up and the button share one engine and
+#: must never write two snapshots for the same moment.
+_EXEC_LOCK = threading.Lock()
+
+
+def _board_age_seconds(board, reference=None):
+    stamp = (board or {}).get("computed_at") or (board or {}).get("saved_at")
+    try:
+        moment = datetime.fromisoformat(str(stamp))
+    except (TypeError, ValueError):
+        return None
+    now = reference or datetime.now(CN)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=CN)
+    return max(0.0, (now - moment).total_seconds())
+
+
+def _building():
+    return {"status": "BUILDING", "available": False, "candidates": [],
+            "reason": "正在核对公开估值、成交与财报数据"}
+
+
+def execute_scan(*, trigger="manual", planned_at=None, builder=None):
+    """Run exactly one scan and persist the outcome. Never raises for a data failure.
+
+    ``trigger`` is recorded verbatim (``auto`` / ``catchup`` / ``manual`` / ``page``) so the
+    UI and the run log can tell a scheduled run from a button press. ``planned_at`` keeps
+    the slot the scheduler meant to hit, which is what makes a catch-up auditable.
+    """
+    if not _EXEC_LOCK.acquire(blocking=False):
+        return {"status": "BUSY", "available": False, "candidates": [],
+                "reason": "已有一次扫描在进行中，本次未重复执行",
+                "run": {"status": "BUSY", "trigger": trigger, "planned_at": planned_at}}
+    started = datetime.now(CN)
+    previous = radar_store.load_latest()
+    previous_success = radar_store.last_success()
+    run = {
+        "run_id": f"{started:%Y%m%dT%H%M%S}-{trigger}",
+        "trigger": trigger,
+        "planned_at": planned_at,
+        "started_at": started.isoformat(timespec="seconds"),
+        "finished_at": None,
+        "status": "RUNNING",
+        "rule_version": RULE_VERSION,
+        "data_day": None,
+        "idempotency_key": None,
+        "candidate_count": 0,
+        "duplicate": False,
+        "no_new_data": None,
+        "error": None,
+    }
+    board = None
+    try:
+        board = (builder or build_value_board)()
+        board = radar_store.merge_history(board, previous)
+        run.update(status="SUCCESS", data_day=board.get("as_of"),
+                   rule_version=board.get("rule_version") or RULE_VERSION)
+        run["idempotency_key"] = radar_store.idempotency_key(run["data_day"], run["rule_version"])
+        run["candidate_count"] = len(board.get("candidates") or [])
+        run["no_new_data"] = bool(previous_success and previous_success.get("data_day") == run["data_day"])
+        run["duplicate"] = bool(
+            previous
+            and previous.get("as_of") == run["data_day"]
+            and previous.get("rule_version") == run["rule_version"]
+        )
+    except Exception as exc:  # noqa: BLE001 - surfaced to the UI, never faked
+        # Only the exception type reaches the UI and the run log: provider messages can
+        # carry local paths or request URLs, and a scan failure is not a debugging console.
+        # The full text goes to stderr, which the desktop shell already collects in
+        # bridge.log, so a real failure is still diagnosable on this machine.
+        print(f"radar scan failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        run.update(status="FAILED", error=type(exc).__name__)
+        board = None
+    finally:
+        finished = datetime.now(CN)
+        run["finished_at"] = finished.isoformat(timespec="seconds")
+        run["elapsed_seconds"] = round((finished - started).total_seconds(), 1)
+        _EXEC_LOCK.release()
+
+    if board is not None:
+        board["run"] = run
+        try:
+            radar_store.save_latest(board)
+        except OSError as exc:
+            run["error"] = f"快照保存失败（{type(exc).__name__}）；本轮结果仍在内存中"
+    else:
+        board = {"status": "FAILED", "available": False, "candidates": [],
+                 "reason": f"筛选数据未连接（{str(run['error']).split(':')[0]}）。"
+                           "稍后可手动重试，不代表没有机会。",
+                 "run": run}
+    try:
+        radar_store.append_run(run)
+    except OSError:
+        pass
+    return board
+
+
 class ScannerService:
-    """One finite on-demand worker. No timer, DB writes or unlimited retries."""
+    """One finite on-demand worker: serve the persisted board first, rescan on demand."""
     def __init__(self, builder=build_value_board):
         self.builder = builder
         self.lock = threading.Lock()
@@ -326,18 +428,25 @@ class ScannerService:
 
     def get(self, *, refresh=False):
         with self.lock:
-            if not self.running and (self.result is None or refresh or time.monotonic() - self.finished > 900):
+            if self.result is None:
+                stored = radar_store.load_latest()
+                if stored is not None:
+                    age = _board_age_seconds(stored)
+                    if age is not None and age <= SNAPSHOT_TTL_SECONDS:
+                        self.result = stored
+                        self.finished = time.monotonic() - age
+            stale = self.result is None or time.monotonic() - self.finished > SNAPSHOT_TTL_SECONDS
+            if not self.running and (refresh or stale):
                 self.running = True
-                threading.Thread(target=self._run, daemon=True, name="value-screen").start()
+                trigger = "manual" if refresh else "page"
+                threading.Thread(target=self._run, args=(trigger, None), daemon=True,
+                                 name="value-screen").start()
             if self.running:
-                return {"status": "BUILDING", "available": False, "candidates": [], "reason": "正在核对公开估值、成交与财报数据"}
+                return _building()
             return copy.deepcopy(self.result)
 
-    def _run(self):
-        try:
-            result = self.builder()
-        except Exception as exc:
-            result = {"status": "FAILED", "available": False, "candidates": [], "reason": f"筛选数据未连接（{type(exc).__name__}）。稍后可手动重试，不代表没有机会。"}
+    def _run(self, trigger="page", planned_at=None):
+        result = execute_scan(trigger=trigger, planned_at=planned_at, builder=self.builder)
         with self.lock:
             self.result, self.running, self.finished = result, False, time.monotonic()
 

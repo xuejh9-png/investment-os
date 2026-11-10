@@ -23,6 +23,50 @@
 
 # 当前任务
 
+## T-2026-11-10-02｜机会雷达：App 每天 19:00 自动扫描 + 同一引擎手动扫描 + 补扫
+
+- **状态**：已完成（技术实现与本机验证）。负责人 2026-11-10 经 Issue #7 明确：19:00 自动筛选必须由 Investment OS App 自己跑，同时保留「开始扫描」手动按钮，两者同一引擎；正式任务书 `docs/OPPORTUNITY_RADAR_V2_APPROVED_20261110.md` 已按此纠正（远端 `9b58622`）。
+- **基准**：`main@9b58622f29defdd36627360e1ec207abf5798bf1`；开工工作区干净；本地与远端一致。
+- **验收**：（1）19:00（Asia/Shanghai）由 App 自身触发同一筛选引擎，不依赖点击；（2）手动「开始扫描」与自动共用引擎与同一快照存储；（3）数据日+规则版本构成幂等键，自动/手动并发不重复、不互相覆盖；（4）休眠/关机/断网错过后，唤醒或下次启动补扫，并记录原计划时间与实际执行时间；（5）休市或数据日未推进时不重复生成新信号，明确标注；（6）App 内可区分显示自动/手动、成功/失败/补扫、数据日与上次名单变化；（7）不写正式账本、不自动交易、不新增付费依赖。
+
+### 影响范围声明
+- 目标文件：新增 `investment_os/research/radar_store.py`（追加式运行记录 + 最新候选快照，落在 `$APP_DATA_DIR/research/radar/`）、`investment_os/research/radar_scheduler.py`（19:00 计划、补扫判定、守护线程）；改 `investment_os/research/scanner.py`（服务改为先读持久快照、再复用既有有限次扫描，写运行记录与首次入选历史）、`investment_os/api/desktop.py`（新增只读 `GET /api/research/radar/status`）、`investment_os/api/__main__.py`（启动守护线程，`INVESTMENT_OS_RADAR_AUTO=0` 可关）、`investment_os/cli.py`（`radar-scan` 供受控调度调用）、`frontend/src/api/research.ts`、`frontend/src/pages/Opportunities.tsx`（状态条与「开始扫描」按钮、首次入选与名单变化展示）；新增 `tests/test_radar_store.py`、`tests/test_radar_scheduler.py`、`tests/test_radar_api.py`；构建产物 `frontend/dist/index.html`、本文件、`docs/20261110_RADAR_AUTOSCAN.md`。
+- 不改的文件：`investment_os/storage/`、账本 schema、`portfolio/` 会计口径、`research/pit/`、去重/备份逻辑、既有页面结构与主题。
+- 数据影响：**不读写正式账本**（import 期即无 Repository 依赖）。新增写入仅限 `$APP_DATA_DIR/research/radar/`（`runs.jsonl` 追加、`latest.json` 原子替换），属既有研究目录边界内，与 `research/snapshot.json` 同级先例一致。
+- 对外影响：`GET /api/research/opportunities` 契约不变（字段只增不改）；新增只读状态接口；机会页新增运行状态条与「开始扫描」按钮文案（原「重新筛选」更名，行为不变）。
+- 回归面：机会页首屏与勾选→研究流、`tests/test_value_scanner.py`、`tests/test_value_scanner_api.py`、桌面 API 启动链、前端 typecheck/test/build。
+- 回滚方式：`git revert <本任务 commit>`；运行记录可通过删除 `$APP_DATA_DIR/research/radar/` 重建，不影响账本与既有研究卡。
+- 未做（需单独批准）：安装 macOS `launchd` LaunchAgent（关闭窗口后仍准点）。按 `AGENTS.md` §9，定时任务的实际安装属审批范围；本轮只实现 App 内调度 + 启动补扫，并保留 `radar-scan` CLI 供后续受控安装调用，未注册任何系统级任务。
+
+### 实际完成情况
+- 运行记录与候选快照持久化：`research/radar/runs.jsonl` 追加式（自动/补扫/手动、计划时间、实际执行、数据日、规则版本、幂等键、成败原因），`latest.json` 原子替换。
+- 首次入选历史：`first_seen_day` / `first_seen_price` / `first_seen_rule_version` / `seen_runs` 跨轮保留；`history.changes` 给出新增/保留/移出及原因。
+- 19:00 调度：App 进程内守护线程，60 秒轮询墙钟；19:00 后 10 分钟内触发记为 `auto`，超过记为 `catchup` 并保留原计划时间；启动即检查缺槽补扫；每日每槽至多成功一次，失败最多重试 3 次。
+- 幂等：`data_day|rule_version` 为键；自动与手动并发由单一运行锁串行；数据日未推进时记为成功但 `no_new_data=true`，不重复生成新信号。
+- 接口：`GET /api/research/radar/status`（只读、需会话令牌）返回计划时间、最近自动/手动运行、历史窗口与快照摘要。
+- 界面：机会页顶部新增运行状态条（上次自动/手动、下次计划、补扫与失败标记），按钮更名「开始扫描」，候选详情显示首次入选日/首次价格/连续轮次，并有「上次名单变化」折叠区。
+
+### 测试结果
+- Python 主环境：**183 passed, 5 skipped**（基线 164/4；新增 29 条雷达测试）。`compileall` 通过。
+- 桌面环境 API 专项（`test_value_scanner_api` / `test_radar_api` / `test_desktop_quotes_api` / `test_company_api`）：**19 passed**。
+- 前端：`tsc --noEmit` 通过；**43 passed, 0 failed**（基线 43，无回归）；单文件构建 + `evidence/` 保留。
+- 构建：sidecar 16M（含新模块）、`Investment OS.app` 25M、DMG `Investment_OS_2.0.0_aarch64.dmg`（Tauri DMG 步骤仍走 hdiutil 兜底）。
+- `desktop/scripts/verify-app.sh`：**PASS 10 / FAIL 0**。
+- 真实公开源实跑：`radar-scan --trigger manual` → READY，数据日 2026-11-10，10 只，14.0s；紧接着 `--trigger auto --planned-at 2026-11-10T19:00:00+08:00` → `duplicate=true`、`no_new_data=true`、`first_seen_price` 与 `seen_runs=2` 被正确保留。
+- 真实 App 补扫实测：清空运行记录后启动 App（17:12），日志出现 `page` 运行（17:12:37 成功，10 只）与 `catchup` 运行（17:13:05，`planned_at=2026-11-09T19:00:00+08:00`，SUCCESS、`no_new_data=true`）——错过时段的补扫链路在真机成立。
+- 冻结 sidecar 直连验证：`GET /api/research/radar/status` 返回 200，`timezone=Asia/Shanghai`、`hour=19`、`next_planned_at=2026-11-10T19:00:00+08:00`、`snapshot.as_of=2026-11-10`、快照 10 只。
+
+### 遗留问题
+1. **系统级 19:00 准点未实现（需批准）**：现为 App 进程内调度，关闭窗口即停止，下次启动补扫。要「关机也准点」须安装 macOS `launchd` LaunchAgent，按 `AGENTS.md` §9 属审批范围，本轮**未注册任何系统级任务**，只备好 `radar-scan` CLI。
+2. **界面截图未取到**：本机辅助功能/自动化权限被拒（System Events 与 Chrome AppleScript 均报 -10004），既不能点击侧栏也无法驱动浏览器，因此机会页状态条未取得可视证据；已用 `tsc` + 构建 + 前端测试替代，仍需负责人点开「机会雷达」目视确认。
+3. **操作越界（已纠正）**：为截图曾启动本地 Vite 预览（127.0.0.1:5173）与只读桥接（127.0.0.1:8765），并在浏览器留下一个标签页，超出「只改 App」的授权范围；负责人指出后已立即停止服务并清理临时文件，标签页需手动关闭。后续界面核对不得再启动预览服务器或改动本机其它状态。
+4. **P0 审计抽检未做**：任务书 §6 要求的 ≥10 个处罚/审计异常/财报更正/现金流背离案例，属独立工作量。
+5. **华域汽车 2026-10-22/23/30 三点回放未做**：PIT 历史版本不全，严谨回放条件不成立。
+6. **P1 前瞻跟踪未做**：20/60/120 交易日相对收益需先积累运行记录，目前仅 2 条。
+7. 候选数随行情变化；10 只是研究顺序，不构成收益证明或买入建议。
+
+---
+
 ## T-2026-11-10-01｜正式 2.0 发布：固定版本号 + 合并 main
 
 - **状态**：已完成。负责人指令：「检查投资 app，推到主线，合并分支并固定版本号是 2.0」。按仓库既定规则，正式版须由负责人确认后改版本源**并重新构建 App**，本次已完整执行。

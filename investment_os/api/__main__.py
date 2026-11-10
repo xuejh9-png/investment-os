@@ -188,6 +188,18 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:  # research must never block the ledger bridge
             print(f"research snapshot skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
 
+    # Opportunity radar: weekdays at 19:00 Asia/Shanghai, in-process, plus a catch-up for
+    # any slot missed while the Mac slept or the app was closed. `INVESTMENT_OS_RADAR_AUTO=0`
+    # disables it. Deliberately not a launchd agent: registering a system-level task is a
+    # separate capability that needs its own approval, so closing the window still stops it.
+    if os.environ.get("INVESTMENT_OS_RADAR_AUTO", "1") != "0":
+        try:
+            from investment_os.research.radar_scheduler import start_radar_scheduler
+
+            start_radar_scheduler()
+        except Exception as exc:  # a scheduler problem must never block the ledger bridge
+            print(f"radar scheduler skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+
     uvicorn.run(app, host=args.host, port=port, log_level="warning", access_log=False)
     return 0
 

@@ -681,6 +681,23 @@ def create_app(db_path: str | Path, token: str, *, stale_after_days: int = 4) ->
 
         return SERVICE.get(refresh=refresh)
 
+    @app.get("/api/research/radar/status")
+    def api_radar_status(_: None = Depends(require_token)) -> dict[str, Any]:
+        """Read-only: when the radar ran, when it will run, and what is on disk.
+
+        Deliberately separate from the board itself so the page can explain a slow or
+        failed scan without re-running one, and so "auto" can be told apart from "manual".
+        """
+        from investment_os.research import radar_scheduler, radar_store
+
+        return {
+            "schedule": radar_scheduler.describe(),
+            "last_auto": radar_store.last_run(kinds=radar_store.SCHEDULED_TRIGGERS),
+            "last_manual": radar_store.last_run(kinds=("manual",)),
+            "runs": radar_store.read_runs(limit=30),
+            "snapshot": radar_store.snapshot_summary(radar_store.load_latest()),
+        }
+
     @app.get("/api/research/company/{symbol}")
     def api_research_company(
         symbol: str, _: None = Depends(require_token)

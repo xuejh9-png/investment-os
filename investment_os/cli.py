@@ -26,6 +26,14 @@ def build_parser() -> argparse.ArgumentParser:
     daily.add_argument("--force", action="store_true", help="跳过 15:10/交易日 门槛（仍拒绝非当日行情）")
     daily.add_argument("--symbol", action="append", dest="symbols", help="只刷新指定代码，可重复")
     sub.add_parser("scan-risks")
+    radar = sub.add_parser(
+        "radar-scan", help="执行一次机会雷达扫描并写入研究目录（不读取也不创建账本）"
+    )
+    radar.add_argument("--trigger", choices=("manual", "auto", "catchup"), default="manual")
+    radar.add_argument(
+        "--planned-at", dest="planned_at", default=None,
+        help="原计划执行时间（ISO），补扫时写入运行记录以便对账",
+    )
     research = sub.add_parser("research-build", help="构建研究数据集、市场状态与机会候选（不运行量化实验）")
     research.add_argument("--top", type=int, default=400, help="股票池大小（按当日成交额）")
     research.add_argument("--positions", type=int, default=15, help="每个策略持仓数")
@@ -250,6 +258,22 @@ def main() -> None:
                 indent=2,
             )
         )
+        return
+    if args.command == "radar-scan":
+        # Handled before ``Repository(args.db)`` on purpose: a radar scan is research data
+        # only, and opening the ledger object here could create a database that the user
+        # never asked for. Nothing below this branch may run for this command.
+        from investment_os.research.scanner import execute_scan
+
+        board = execute_scan(trigger=args.trigger, planned_at=args.planned_at)
+        run = board.get("run") or {}
+        print(json.dumps({
+            "status": board.get("status"),
+            "reason": board.get("reason"),
+            "run": run,
+            "data_day": run.get("data_day"),
+            "candidates": len(board.get("candidates") or []),
+        }, ensure_ascii=False, indent=2))
         return
     if args.command == "research-build":
         from investment_os.research.snapshot import build_snapshot

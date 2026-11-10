@@ -175,12 +175,60 @@ export interface ValueCandidate {
   tradable: { status: string; note: string }; rule_version: string; is_demo: boolean;
   priority_reason?: string;
   priority_evidence?: { cash_coverage: number; valuation_distance: number };
+  /** First-seen evidence carried across reruns; never regenerated after the fact. */
+  first_seen_day?: string | null;
+  first_seen_price?: number | null;
+  first_seen_rule_version?: string | null;
+  seen_runs?: number;
+  appearance?: "new" | "retained";
+}
+
+export interface RadarRun {
+  run_id?: string;
+  trigger?: "auto" | "catchup" | "manual" | "page";
+  planned_at?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  status?: "RUNNING" | "SUCCESS" | "FAILED" | "BUSY";
+  data_day?: string | null;
+  rule_version?: string | null;
+  idempotency_key?: string | null;
+  candidate_count?: number;
+  duplicate?: boolean;
+  no_new_data?: boolean | null;
+  error?: string | null;
+  elapsed_seconds?: number;
+}
+
+export interface RadarStatus {
+  schedule: {
+    timezone: string; hour: number; minute: number;
+    next_planned_at: string; last_due_plan: string;
+    pending_catchup: boolean; auto_enabled: boolean;
+    in_process: boolean; thread_running: boolean;
+    last_tick_at: string | null; note: string;
+  };
+  last_auto: RadarRun | null;
+  last_manual: RadarRun | null;
+  runs: RadarRun[];
+  snapshot: { as_of?: string | null; computed_at?: string | null; rule_version?: string; candidates?: number; saved_at?: string | null } | null;
 }
 
 export interface ValueBoard {
   status: "BUILDING" | "READY" | "FAILED";
   available: boolean; reason?: string; as_of?: string; computed_at?: string;
   rule_version?: string; risk_note?: string; candidates: ValueCandidate[];
+  /** Diff against the previous saved list: new / retained / removed with reasons. */
+  history?: {
+    previous_as_of?: string | null;
+    previous_computed_at?: string | null;
+    new: string[];
+    retained: string[];
+    removed: { symbol: string; name?: string | null; last_seen_day?: string | null; last_rank?: number | null; reason: string }[];
+    note: string;
+  };
+  run?: RadarRun;
+  saved_at?: string;
   coverage?: {
     market_total: number | null; source_records: number; universe_size: number; listed: number;
     tradable: number; financial_covered: number; valuation_covered: number;
@@ -206,6 +254,18 @@ export async function fetchValueBoard(refresh = false, signal?: AbortSignal): Pr
     throw new BridgeError("筛选服务尚未提供新版质量核对结果，请退出并重新打开新版桌面软件后重试");
   }
   return board;
+}
+
+/** Schedule + run history. Read-only and side-effect free: the page must be able to
+ *  explain "自动跑没跑、补没补、失败没有" without triggering another scan. */
+export async function fetchRadarStatus(signal?: AbortSignal): Promise<RadarStatus> {
+  const { mode, config } = resolveBridge();
+  if (mode !== "live_backend" || !config) throw new BridgeError("扫描状态需要桌面本地服务；当前未连接真实数据");
+  const response = await fetch(`${config.baseUrl}/api/research/radar/status`, {
+    headers: { "x-investment-os-token": config.token }, signal,
+  });
+  if (!response.ok) throw new BridgeError(`扫描状态读取失败（HTTP ${response.status}）`, response.status);
+  return await response.json() as RadarStatus;
 }
 
 export interface ResearchBoard {

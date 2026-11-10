@@ -23,9 +23,41 @@
 
 # 当前任务
 
+## T-2026-11-10-01｜正式 2.0 发布：固定版本号 + 合并 main
+
+- **状态**：已完成。负责人指令：「检查投资 app，推到主线，合并分支并固定版本号是 2.0」。按仓库既定规则，正式版须由负责人确认后改版本源**并重新构建 App**，本次已完整执行。
+- **基准**：`desktop/gate1@f093d3c`；开工工作区干净；`origin/main` 无 `desktop/gate1` 之外的独占提交。
+- **验收**：版本源 `2.0.0` 且派生物一致；桌面 App Info.plist 与界面产品版本为 `2.0`；质量门不回归；应用级验收 PASS；`main` 与 `desktop/gate1` 均推送成功。
+
+### 影响范围声明
+- 目标文件：`pyproject.toml`（唯一版本源）、`investment_os/__init__.py`、`frontend/package*.json`、`desktop/package*.json`、`desktop/src-tauri/tauri.conf.json`、`desktop/src-tauri/Cargo.{toml,lock}`（后 8 项由 `version.mjs --write` 派生）；`frontend/scripts/version.mjs` 与 `frontend/tests/version.test.ts`（符号链接入口修复 + 回归测试）；`README.md`、`desktop/README.md`、`frontend/dist/index.html`（重建产物）、本文件、`docs/20261110_2_0_RELEASE.md`。
+- 不改的文件：`investment_os/storage/`、`investment_os/api/`、账本 schema、研究/机会页业务逻辑。
+- 数据影响：不读写正式账本；未做任何迁移。
+- 对外影响：产品版本显示由 `2.0-dev` 变为 `2.0`；桌面 `.app` 被替换（App 名称、bundle id、WebView 存储位置不变）。
+- 回归面：版本相关两条测试、构建链的版本取值、DMG 命名。
+- 回滚方式：见 `docs/20261110_2_0_RELEASE.md` 第四节；旧 App 备份在 `~/Desktop/InvestmentOS_backups/app-before-install-20261110-162942/`。
+
+### 实际完成情况
+- 版本源由 `2.0.0.dev0` 固定为 `2.0.0`，9 个派生文件同步，产品显示 `2.0`。
+- 修复 `version.mjs` 入口检测：经兼容符号链接目录调用时 `--semver` 无输出、`--write` 静默不同步。改为两侧 `realpath` 比较，新增 2 条回归测试。
+- 重建并替换唯一桌面 App：`Info.plist = 2.0.0`，DMG 正确命名 `Investment OS_2.0.0_aarch64.dmg`，签名 deep/strict 通过，`verify-app.sh` **PASS 10 / FAIL 0**。
+- 合并 `desktop/gate1` 入 `main`（纯快进）并推送两个分支。
+
+### 测试结果
+- Python：`164 passed, 4 skipped`（基线 62，无回归）。
+- 前端：`tsc --noEmit` 通过；`43 passed, 0 failed`（基线 22）。
+- 前端构建：单文件 `dist/index.html` 359 kB + `evidence/` 保留。
+
+### 遗留问题
+- Tauri DMG 步骤需 Finder 自动化权限，本机失败，走 `hdiutil` 兜底（既有环境限制，产物可用）。
+- 设置页版本未做自动截图核对：System Events 辅助功能权限被拒，且会打断负责人正在使用的浏览器；已用产物级证据链替代，待负责人双击确认。
+- `docs/` 下历史文档仍保留 `2.0-dev` 表述（历史记录，刻意不回改）。
+
+---
+
 ## T-2026-11-09-03｜最多10只优先研究候选（Issue #7 最新评论）
 
-- **状态**：开发与本轮技术验证完成，待负责人产品验收，仍标2.0-dev。负责人本轮要求“阅读最新的要求然后修改我们的投资工作台”。采用 Issue #7 评论 `6731656273` 的最新收敛口径，接续已完成开发但待产品验收的上一任务。
+- **状态**：已完成（随 2.0 正式版发布）。开发与本轮技术验证完成，待负责人产品验收，仍标2.0-dev。负责人本轮要求“阅读最新的要求然后修改我们的投资工作台”。采用 Issue #7 评论 `6731656273` 的最新收敛口径，接续已完成开发但待产品验收的上一任务。
 - **基准**：`desktop/gate1@86017847e3da6dc06dcd7f981aa9604a95122edf`；开工工作区干净；原生桌面2.0-dev机会页实际显示1669只、按线索数排序，确认缺口在初筛后的质量门与研究排序，已有勾选/研究链保留。
 - **验收**：真实界面默认0–10只；质量门先于限额，不按原列表硬截；理由解释数据质量、现金支撑、估值和风险；覆盖/拒绝/缺数计数可对账；允许0；两只确认/第三只未入/重开/去重/原研究工具可用；0/1/10/11+与过期、行业不适用、停牌、缺失边界测试；保留原UI和未知披露，不识别“爆仓”、不证明收益。
 

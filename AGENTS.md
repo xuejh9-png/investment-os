@@ -1,5 +1,8 @@
 # AGENTS.md — AI 开发约束
 
+> **2026-12-03｜退役优先规则（D-013）**：本仓库不再是活动开发项目。开工先读 [知势求胜研究入口](https://github.com/xuejh9-png/my-ai-context/tree/main/projects/investment-os)，禁止依据旧任务、Issue 或旧规则继续施工。以下工程与安全规则作为历史及数据保护约束保留；任何恢复开发、修改代码、账本、备份、本地目录或安装操作仍需独立授权。
+
+
 本文件是**任何 AI（WorkBuddy / DeepSeek / Codex 等）在本仓库动手前必须先读的约束**。
 与 `README.md`（是什么、怎么跑）和 `CURRENT_TASK.md`（这次做什么）配套：
 **本文件管「不许怎么做」，`CURRENT_TASK.md` 管「这次做什么、做到什么算完」。**
